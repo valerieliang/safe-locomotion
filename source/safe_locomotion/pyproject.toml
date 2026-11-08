@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "safe_locomotion"
+version = "0.1.0"
+description = "Safety-gated terrain curriculum for legged locomotion (Unitree G1, Isaac Lab)."
+requires-python = ">=3.10"
+# Isaac Sim / Isaac Lab / rsl-rl are installed separately (see README); not listed here on purpose.
+dependencies = ["argcomplete", "pyyaml"]
+
+[tool.setuptools.packages.find]
+include = ["safe_locomotion*"]
