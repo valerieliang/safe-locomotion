@@ -288,6 +288,7 @@ class RewardsCfg:
     )
 
     alive = RewTerm(func=mdp.is_alive, weight=0.15)
+    termination_penalty = RewTerm(func=mdp.is_terminated, weight=-200.0)  # B0: falling costs (as in Isaac Lab's G1 rough config)
 
     # -- base
     base_linear_velocity = RewTerm(func=mdp.lin_vel_z_l2, weight=-2.0)
