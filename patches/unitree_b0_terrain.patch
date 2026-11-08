@@ -1,0 +1,89 @@
+diff --git a/source/unitree_rl_lab/unitree_rl_lab/tasks/locomotion/agents/rsl_rl_ppo_cfg.py b/source/unitree_rl_lab/unitree_rl_lab/tasks/locomotion/agents/rsl_rl_ppo_cfg.py
+index f5f98fb..c18b363 100644
+--- a/source/unitree_rl_lab/unitree_rl_lab/tasks/locomotion/agents/rsl_rl_ppo_cfg.py
++++ b/source/unitree_rl_lab/unitree_rl_lab/tasks/locomotion/agents/rsl_rl_ppo_cfg.py
+@@ -10,12 +10,14 @@ from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlPpoActorCriticCfg, R
+ @configclass
+ class BasePPORunnerCfg(RslRlOnPolicyRunnerCfg):
+     num_steps_per_env = 24
+-    max_iterations = 50000
++    max_iterations = 10000
+     save_interval = 100
++    clip_actions = 10.0
+     experiment_name = ""  # same as task name
+     empirical_normalization = False
+     policy = RslRlPpoActorCriticCfg(
+         init_noise_std=1.0,
++        noise_std_type = "log",
+         actor_hidden_dims=[512, 256, 128],
+         critic_hidden_dims=[512, 256, 128],
+         activation="elu",
+diff --git a/source/unitree_rl_lab/unitree_rl_lab/tasks/locomotion/robots/g1/29dof/velocity_env_cfg.py b/source/unitree_rl_lab/unitree_rl_lab/tasks/locomotion/robots/g1/29dof/velocity_env_cfg.py
+index ea9b65b..46bf3c0 100644
+--- a/source/unitree_rl_lab/unitree_rl_lab/tasks/locomotion/robots/g1/29dof/velocity_env_cfg.py
++++ b/source/unitree_rl_lab/unitree_rl_lab/tasks/locomotion/robots/g1/29dof/velocity_env_cfg.py
+@@ -36,6 +36,35 @@ COBBLESTONE_ROAD_CFG = terrain_gen.TerrainGeneratorCfg(
+     },
+ )
+ 
++# B0 training terrain: flat + ascending stairs + ascending ramps (matches eval spec ranges)
++G1_STAIRS_RAMP_CFG = terrain_gen.TerrainGeneratorCfg(
++    size=(8.0, 8.0),
++    border_width=20.0,
++    num_rows=10,          # difficulty levels
++    num_cols=20,          # tiles per level
++    horizontal_scale=0.1,
++    vertical_scale=0.005,
++    slope_threshold=0.75,
++    use_cache=False,
++    sub_terrains={
++        "flat": terrain_gen.MeshPlaneTerrainCfg(proportion=0.2),
++        "stairs_up": terrain_gen.MeshInvertedPyramidStairsTerrainCfg(
++            proportion=0.4,
++            step_height_range=(0.03, 0.21),
++            step_width=0.30,
++            platform_width=3.0,
++            border_width=1.0,
++            holes=False,
++        ),
++        "ramp_up": terrain_gen.HfPyramidSlopedTerrainCfg(
++            proportion=0.4,
++            slope_range=(math.tan(math.radians(2.9)), math.tan(math.radians(30.0))),
++            platform_width=2.0,
++            inverted=True,
++        ),
++    },
++)
++
+ 
+ @configclass
+ class RobotSceneCfg(InteractiveSceneCfg):
+@@ -45,8 +74,8 @@ class RobotSceneCfg(InteractiveSceneCfg):
+     terrain = TerrainImporterCfg(
+         prim_path="/World/ground",
+         terrain_type="generator",  # "plane", "generator"
+-        terrain_generator=COBBLESTONE_ROAD_CFG,  # None, ROUGH_TERRAINS_CFG
+-        max_init_terrain_level=COBBLESTONE_ROAD_CFG.num_rows - 1,
++        terrain_generator=G1_STAIRS_RAMP_CFG,
++        max_init_terrain_level=0,   # B0: every robot starts on the easiest row
+         collision_group=-1,
+         physics_material=sim_utils.RigidBodyMaterialCfg(
+             friction_combine_mode="multiply",
+@@ -168,7 +197,7 @@ class CommandsCfg:
+         heading_command=False,
+         debug_vis=True,
+         ranges=mdp.UniformLevelVelocityCommandCfg.Ranges(
+-            lin_vel_x=(-0.1, 0.1), lin_vel_y=(-0.1, 0.1), ang_vel_z=(-0.1, 0.1)
++            lin_vel_x=(-0.5, 1.0), lin_vel_y=(-0.3, 0.3), ang_vel_z=(-0.2, 0.2)
+         ),
+         limit_ranges=mdp.UniformLevelVelocityCommandCfg.Ranges(
+             lin_vel_x=(-0.5, 1.0), lin_vel_y=(-0.3, 0.3), ang_vel_z=(-0.2, 0.2)
+@@ -351,7 +380,7 @@ class CurriculumCfg:
+     """Curriculum terms for the MDP."""
+ 
+     terrain_levels = CurrTerm(func=mdp.terrain_levels_vel)
+-    lin_vel_cmd_levels = CurrTerm(mdp.lin_vel_cmd_levels)
++    #lin_vel_cmd_levels = CurrTerm(mdp.lin_vel_cmd_levels)
+ 
+ 
+ @configclass

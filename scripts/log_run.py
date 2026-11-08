@@ -1,0 +1,168 @@
+"""Append one training run to runs/runs.csv.
+
+Reads the run folder that rsl_rl / Isaac Lab writes (params/agent.yaml, params/env.yaml,
+TensorBoard event files) and records what we need to reproduce and compare runs.
+
+Usage (from the safe-locomotion repo root, with the Isaac Lab venv active):
+    python scripts/log_run.py --variant B0 --latest D:/rl/unitree_rl_lab/logs/rsl_rl/unitree_g1_29dof_velocity
+    python scripts/log_run.py --variant B0 --run_dir D:/rl/unitree_rl_lab/logs/rsl_rl/unitree_g1_29dof_velocity/<run folder>
+Optional: --notes "..."  --storage "<drive/HF link>"  --dry_run
+"""
+
+import argparse
+import csv
+import subprocess
+from datetime import datetime
+from pathlib import Path
+
+import yaml
+
+CSV_PATH = Path(__file__).resolve().parent.parent / "runs" / "runs.csv"
+COLUMNS = [
+    "logged_at", "variant", "train_seed", "run_dir", "run_path", "task_code_commit", "task_code_dirty",
+    "safe_loco_commit", "num_envs", "max_iterations", "iterations_logged", "wall_time_h",
+    "final_terrain_level", "max_terrain_level", "final_mean_episode_length", "storage", "notes",
+]
+TERRAIN_TAG = "Curriculum/terrain_levels"
+EP_LEN_TAGS = ["Train/mean_episode_length", "Episode/mean_episode_length"]
+
+
+class _TolerantLoader(yaml.SafeLoader):
+    """SafeLoader that turns Python-specific tags (e.g. !!python/tuple) into plain data."""
+
+
+def _construct_any(loader, tag_suffix, node):
+    if isinstance(node, yaml.SequenceNode):
+        return loader.construct_sequence(node, deep=True)
+    if isinstance(node, yaml.MappingNode):
+        return loader.construct_mapping(node, deep=True)
+    return loader.construct_scalar(node)
+
+
+_TolerantLoader.add_multi_constructor("tag:yaml.org,2002:python/", _construct_any)
+_TolerantLoader.add_multi_constructor("!", _construct_any)
+
+
+def load_yaml(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return yaml.load(f, Loader=_TolerantLoader) or {}
+
+
+def git(args, cwd: Path) -> str:
+    try:
+        return subprocess.check_output(["git", *args], cwd=cwd, text=True, stderr=subprocess.DEVNULL).strip()
+    except Exception:
+        return ""
+
+
+def read_scalars(run_dir: Path) -> dict:
+    """Return {tag: [(step, value, wall_time), ...]} from TensorBoard event files, or {} if unavailable."""
+    try:
+        from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+    except ImportError:
+        print("[warn] tensorboard not installed; skipping curve stats (pip install tensorboard)")
+        return {}
+    out = {}
+    for ev_file in sorted(run_dir.glob("events.out.tfevents.*")):
+        acc = EventAccumulator(str(ev_file), size_guidance={"scalars": 0})
+        acc.Reload()
+        for tag in acc.Tags().get("scalars", []):
+            out.setdefault(tag, []).extend((e.step, e.value, e.wall_time) for e in acc.Scalars(tag))
+    for tag in out:
+        out[tag].sort()
+    return out
+
+
+def summarize(run_dir: Path) -> dict:
+    agent = load_yaml(run_dir / "params" / "agent.yaml")
+    env = load_yaml(run_dir / "params" / "env.yaml")
+    scalars = read_scalars(run_dir)
+
+    row = {
+        "train_seed": agent.get("seed", env.get("seed", "")),
+        "max_iterations": agent.get("max_iterations", ""),
+        "num_envs": (env.get("scene") or {}).get("num_envs", ""),
+    }
+
+    all_points = [p for pts in scalars.values() for p in pts]
+    if all_points:
+        walls = [p[2] for p in all_points]
+        row["wall_time_h"] = round((max(walls) - min(walls)) / 3600, 2)
+        # rsl_rl also logs some curves (e.g. Train/mean_reward/time) against elapsed seconds,
+        # so only count steps from per-iteration tags.
+        iter_steps = [p[0] for tag, pts in scalars.items() if not tag.endswith("/time") for p in pts]
+        if iter_steps:
+            row["iterations_logged"] = max(iter_steps)
+    if TERRAIN_TAG in scalars:
+        vals = [p[1] for p in scalars[TERRAIN_TAG]]
+        row["final_terrain_level"] = round(vals[-1], 3)
+        row["max_terrain_level"] = round(max(vals), 3)
+    else:
+        print(f"[warn] '{TERRAIN_TAG}' not found in TensorBoard logs")
+    for tag in EP_LEN_TAGS:
+        if tag in scalars:
+            row["final_mean_episode_length"] = round(scalars[tag][-1][1], 1)
+            break
+
+    task_repo = git(["rev-parse", "--show-toplevel"], run_dir)
+    if task_repo:
+        row["task_code_commit"] = git(["rev-parse", "--short", "HEAD"], run_dir)
+        row["task_code_dirty"] = "yes" if git(["status", "--porcelain", "--untracked-files=no"], run_dir) else "no"
+    return row
+
+
+def pick_latest(root: Path) -> Path:
+    runs = [d for d in root.iterdir() if d.is_dir() and (d / "params").exists()]
+    if not runs:
+        raise SystemExit(f"No run folders with params/ found in {root}")
+    return max(runs, key=lambda d: d.stat().st_mtime)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    src = p.add_mutually_exclusive_group(required=True)
+    src.add_argument("--run_dir", type=Path, help="A single run folder")
+    src.add_argument("--latest", type=Path, metavar="EXPERIMENT_DIR", help="Use the newest run in this folder")
+    p.add_argument("--variant", required=True, help="B0, B1, S1, S2 or S3")
+    p.add_argument("--storage", default="", help="Where the full run folder is backed up")
+    p.add_argument("--notes", default="")
+    p.add_argument("--dry_run", action="store_true", help="Print the row without writing it")
+    a = p.parse_args()
+
+    run_dir = (a.run_dir or pick_latest(a.latest)).resolve()
+    if not (run_dir / "params").exists():
+        raise SystemExit(f"{run_dir} does not look like a run folder (no params/)")
+
+    row = {c: "" for c in COLUMNS}
+    row.update(summarize(run_dir))
+    row.update({
+        "logged_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "variant": a.variant,
+        "run_dir": run_dir.name,
+        "run_path": str(run_dir),
+        "safe_loco_commit": git(["rev-parse", "--short", "HEAD"], CSV_PATH.parent.parent),
+        "storage": a.storage,
+        "notes": a.notes,
+    })
+
+    for k in COLUMNS:
+        print(f"  {k:26s} {row[k]}")
+    if row.get("task_code_dirty") == "yes":
+        print("[warn] task code has uncommitted changes; the commit hash may not match what was trained")
+    if a.dry_run:
+        return
+
+    CSV_PATH.parent.mkdir(parents=True, exist_ok=True)
+    new_file = not CSV_PATH.exists()
+    with open(CSV_PATH, "a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS)
+        if new_file:
+            w.writeheader()
+        w.writerow(row)
+    print(f"Appended to {CSV_PATH}")
+
+
+if __name__ == "__main__":
+    main()
