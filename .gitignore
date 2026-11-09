@@ -1,0 +1,38 @@
+# ---- Training outputs (never commit) ----
+logs/
+outputs/
+runs/*/
+videos/
+wandb/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.mp4
+*.gif
+events.out.tfevents.*
+
+# ---- Robot assets (large; each person downloads their own) ----
+*.usd
+*.usda
+*.usdc
+unitree_model/
+unitree_ros/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env_isaaclab/
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
