@@ -50,6 +50,17 @@ def load_yaml(path: Path) -> dict:
         return yaml.load(f, Loader=_TolerantLoader) or {}
 
 
+def read_simple_yaml(path: Path) -> dict:
+    """Parse flat 'key: value' lines as strings (YAML would turn a hash like 0123456 into an int, 'yes' into True)."""
+    out = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if ":" in line:
+                k, v = line.split(":", 1)
+                out[k.strip()] = v.strip().strip("\"'")
+    return out
+
+
 def git(args, cwd: Path) -> str:
     try:
         return subprocess.check_output(["git", *args], cwd=cwd, text=True, stderr=subprocess.DEVNULL).strip()
@@ -106,10 +117,25 @@ def summarize(run_dir: Path) -> dict:
             row["final_mean_episode_length"] = round(scalars[tag][-1][1], 1)
             break
 
-    task_repo = git(["rev-parse", "--show-toplevel"], run_dir)
-    if task_repo:
-        row["task_code_commit"] = git(["rev-parse", "--short", "HEAD"], run_dir)
-        row["task_code_dirty"] = "yes" if git(["status", "--porcelain", "--untracked-files=no"], run_dir) else "no"
+    # Which code was this run trained on? Prefer what train.py recorded at training time.
+    git_info = read_simple_yaml(run_dir / "params" / "git.yaml")
+    if git_info.get("short") or git_info.get("commit"):
+        row["task_code_commit"] = str(git_info.get("short") or str(git_info["commit"])[:7])
+        row["task_code_dirty"] = str(git_info.get("dirty", ""))
+    elif git(["rev-parse", "--show-toplevel"], run_dir):
+        # Older run without params/git.yaml: infer from the folder's start time (YYYY-MM-DD_HH-MM-SS[_name]).
+        try:
+            start = datetime.strptime(run_dir.name[:19], "%Y-%m-%d_%H-%M-%S")
+        except ValueError:
+            start = None
+        inferred = git(["log", "-1", "--format=%h", f"--before={start:%Y-%m-%d %H:%M:%S}"], run_dir) if start else ""
+        if inferred:
+            row["task_code_commit"] = inferred
+            row["task_code_dirty"] = "unknown"
+            print(f"[warn] no params/git.yaml in {run_dir.name}; task_code_commit '{inferred}' INFERRED as the last "
+                  f"commit before the run started ({start:%Y-%m-%d %H:%M:%S}); dirty state unknown")
+        else:
+            print(f"[warn] no params/git.yaml in {run_dir.name} and could not infer a commit from the folder name")
     return row
 
 
