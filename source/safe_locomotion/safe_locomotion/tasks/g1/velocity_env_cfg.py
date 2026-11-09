@@ -337,6 +337,9 @@ class RewardsCfg:
 
     # -- robot
     flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=-5.0)
+    # NOTE: Isaac Lab's base_height_l2 takes a plain mean of the height-scanner ray hits (no handling of rays that
+    # miss), unlike our ground_height helper in mdp/terrain_relative.py, which ignores non-finite hits. This is
+    # fine here: the 20 m terrain border means the rays always hit.
     base_height = RewTerm(
         func=mdp.base_height_l2,
         weight=-10,
