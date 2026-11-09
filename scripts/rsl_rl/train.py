@@ -194,6 +194,31 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         os.path.join(log_dir, "params", os.path.basename(inspect.getfile(env_cfg.__class__))),
     )
 
+    # record the exact code state this run trains on (logging-time git state can differ later)
+    try:
+        import subprocess
+
+        repo_dir = os.path.dirname(os.path.abspath(__file__))
+
+        def _git(*args):
+            return subprocess.check_output(["git", *args], cwd=repo_dir, text=True, stderr=subprocess.DEVNULL)
+
+        commit = _git("rev-parse", "HEAD").strip()
+        git_info = {
+            "commit": commit,
+            "short": _git("rev-parse", "--short", "HEAD").strip(),
+            "branch": _git("rev-parse", "--abbrev-ref", "HEAD").strip(),
+            "dirty": "yes" if _git("status", "--porcelain", "--untracked-files=no").strip() else "no",
+        }
+        diff = _git("diff", "HEAD")
+        with open(os.path.join(log_dir, "params", "git.diff"), "w", encoding="utf-8") as f:
+            f.write(diff)
+        with open(os.path.join(log_dir, "params", "git.yaml"), "w", encoding="utf-8") as f:
+            for k, v in git_info.items():
+                f.write(f'{k}: "{v}"\n')  # quoted so YAML keeps hashes and yes/no as strings
+    except Exception as e:  # never let git problems break training
+        print(f"[WARN] could not record git state: {e}")
+
     # run training
     runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)
 
