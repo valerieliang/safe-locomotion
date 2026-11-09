@@ -5,6 +5,7 @@
 #   - training terrain: G1_STAIRS_RAMP_CFG (flat 20%, ascending stairs 3-21 cm 40%, ascending ramps 2.9-30 deg 40%)
 #   - max_init_terrain_level = 0 (all robots start on the easiest row)
 #   - command ranges start at the full limits; unitree's lin_vel_cmd_levels curriculum disabled
+#   - base_height reward/termination and feet_clearance measured relative to terrain (height_scanner); world z broke on pit terrains
 #   - only imports changed when porting
 
 import math
@@ -333,7 +334,11 @@ class RewardsCfg:
 
     # -- robot
     flat_orientation_l2 = RewTerm(func=mdp.flat_orientation_l2, weight=-5.0)
-    base_height = RewTerm(func=mdp.base_height_l2, weight=-10, params={"target_height": 0.78})
+    base_height = RewTerm(
+        func=mdp.base_height_l2,
+        weight=-10,
+        params={"target_height": 0.78, "sensor_cfg": SceneEntityCfg("height_scanner")},
+    )
 
     # -- feet
     gait = RewTerm(
@@ -356,7 +361,7 @@ class RewardsCfg:
         },
     )
     feet_clearance = RewTerm(
-        func=mdp.foot_clearance_reward,
+        func=mdp.foot_clearance_reward_terrain,
         weight=1.0,
         params={
             "std": 0.05,
@@ -382,7 +387,7 @@ class TerminationsCfg:
     """Termination terms for the MDP."""
 
     time_out = DoneTerm(func=mdp.time_out, time_out=True)
-    base_height = DoneTerm(func=mdp.root_height_below_minimum, params={"minimum_height": 0.2})
+    base_height = DoneTerm(func=mdp.root_height_below_minimum_terrain, params={"minimum_height": 0.2})
     bad_orientation = DoneTerm(func=mdp.bad_orientation, params={"limit_angle": 0.8})
 
 
