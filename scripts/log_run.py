@@ -4,8 +4,8 @@ Reads the run folder that rsl_rl / Isaac Lab writes (params/agent.yaml, params/e
 TensorBoard event files) and records what we need to reproduce and compare runs.
 
 Usage (from the safe-locomotion repo root, with the Isaac Lab venv active):
-    python scripts/log_run.py --variant B0 --latest D:/rl/unitree_rl_lab/logs/rsl_rl/unitree_g1_29dof_velocity
-    python scripts/log_run.py --variant B0 --run_dir D:/rl/unitree_rl_lab/logs/rsl_rl/unitree_g1_29dof_velocity/<run folder>
+    python scripts/log_run.py --variant B0 --latest logs/rsl_rl/safeloco_g1_b0_v0
+    python scripts/log_run.py --variant B0 --run_dir logs/rsl_rl/safeloco_g1_b0_v0/<run folder>
 Optional: --notes "..."  --storage "<drive/HF link>"  --dry_run
 """
 
