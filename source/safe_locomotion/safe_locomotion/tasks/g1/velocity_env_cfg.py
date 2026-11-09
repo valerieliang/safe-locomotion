@@ -1,12 +1,15 @@
 # Adapted from unitree_rl_lab (https://github.com/unitreerobotics/unitree_rl_lab, commit 4960b84),
 # tasks/locomotion/robots/g1/29dof/velocity_env_cfg.py. Apache-2.0 (see licenses/unitree_rl_lab_LICENSE).
 #
-# B0 changes vs. upstream (identical to unitree_rl_lab branch b0-terrain @ f358528):
+# B0 changes vs. upstream (see git history; this file is the source of truth):
 #   - training terrain: G1_STAIRS_RAMP_CFG (flat 20%, ascending stairs 3-21 cm 40%, ascending ramps 2.9-30 deg 40%)
 #   - max_init_terrain_level = 0 (all robots start on the easiest row)
-#   - command ranges start at the full limits; unitree's lin_vel_cmd_levels curriculum disabled
-#   - base_height reward/termination and feet_clearance measured relative to terrain (height_scanner); world z broke on pit terrains
-#   - only imports changed when porting
+#   - speed curriculum ON: command ranges start at lin_vel x/y +-0.1 m/s and ang_vel_z +-0.2 rad/s from the start,
+#     growing toward limit_ranges via the lin_vel_cmd_levels curriculum (enabled)
+#   - termination_penalty reward added (weight -200)
+#   - base_height reward, base_height termination and feet_clearance are terrain-relative (height_scanner);
+#     world z broke on pit terrains
+#   - imports changed when porting
 
 import math
 
