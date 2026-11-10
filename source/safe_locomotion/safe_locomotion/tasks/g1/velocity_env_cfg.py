@@ -521,10 +521,19 @@ class ObservationsV1Cfg(ObservationsCfg):
 
 
 @configclass
+class CurriculumV1Cfg:
+    """v1 curriculum: same terms as v0, with the terrain term replaced by its logging copy (same logic)."""
+
+    terrain_levels = CurrTerm(func=mdp.terrain_levels_vel_logged)
+    lin_vel_cmd_levels = CurrTerm(mdp.lin_vel_cmd_levels)
+
+
+@configclass
 class RobotEnvV1Cfg(RobotEnvCfg):
     """B0-v1 training environment (see the changes listed in the commits on infra/final-env)."""
 
     observations: ObservationsV1Cfg = ObservationsV1Cfg()
+    curriculum: CurriculumV1Cfg = CurriculumV1Cfg()
 
 
 @configclass
