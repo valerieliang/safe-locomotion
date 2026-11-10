@@ -11,6 +11,8 @@ from isaaclab.assets import Articulation
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.terrains import TerrainImporter
 
+from .safety_counters import get_safety_counters
+
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
@@ -130,6 +132,8 @@ def terrain_levels_vel_logged(
     names, col_idx = _terrain_type_index(terrain)
     env_type = col_idx[terrain.terrain_types]
     reset_type = env_type[env_ids]
+    counters = get_safety_counters(env) if "safety_counters" in env.reward_manager.active_terms else None
+    reset_ids = torch.arange(env.num_envs, device=env.device)[env_ids]  # env_ids may be a tensor, list or slice
     for i, name in enumerate(names):
         of_type = env_type == i
         if of_type.any():
@@ -139,4 +143,8 @@ def terrain_levels_vel_logged(
         if resetting.any():  # keys are omitted when no env of this type resets, so averages are not diluted by NaN
             out[f"{name}/frac_promoted"] = move_up[resetting].float().mean()
             out[f"{name}/frac_demoted"] = move_down[resetting].float().mean()
+            if counters is not None:  # full-episode counters (curriculum runs before the managers reset)
+                ids = reset_ids[resetting]
+                for key in ("joint_pos_limit_steps", "joint_vel_limit_steps", "contact_steps", "fell", "distance"):
+                    out[f"{name}/ep_{key}"] = getattr(counters, key)[ids].float().mean()
     return out
