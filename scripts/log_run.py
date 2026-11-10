@@ -21,9 +21,16 @@ CSV_PATH = Path(__file__).resolve().parent.parent / "runs" / "runs.csv"
 COLUMNS = [
     "logged_at", "variant", "train_seed", "run_dir", "run_path", "task_code_commit", "task_code_dirty",
     "safe_loco_commit", "num_envs", "max_iterations", "iterations_logged", "wall_time_h",
-    "final_terrain_level", "max_terrain_level", "final_mean_episode_length", "storage", "notes",
+    "final_terrain_level", "max_terrain_level", "final_stairs_level", "max_stairs_level",
+    "final_ramp_level", "max_ramp_level", "final_mean_episode_length", "storage", "notes",
 ]
-TERRAIN_TAG = "Curriculum/terrain_levels"
+# Overall terrain level: v1 runs log ".../mean", v0 runs log the bare tag. First one found wins.
+TERRAIN_TAGS = ["Curriculum/terrain_levels/mean", "Curriculum/terrain_levels"]
+# Per-terrain-type levels (v1 only); columns stay empty for v0 runs.
+TERRAIN_TYPE_TAGS = {
+    "stairs": "Curriculum/terrain_levels/stairs/level_mean",
+    "ramp": "Curriculum/terrain_levels/ramp/level_mean",
+}
 EP_LEN_TAGS = ["Train/mean_episode_length", "Episode/mean_episode_length"]
 
 
@@ -106,12 +113,18 @@ def summarize(run_dir: Path) -> dict:
         iter_steps = [p[0] for tag, pts in scalars.items() if not tag.endswith("/time") for p in pts]
         if iter_steps:
             row["iterations_logged"] = max(iter_steps)
-    if TERRAIN_TAG in scalars:
-        vals = [p[1] for p in scalars[TERRAIN_TAG]]
+    terrain_tag = next((t for t in TERRAIN_TAGS if t in scalars), None)
+    if terrain_tag:
+        vals = [p[1] for p in scalars[terrain_tag]]
         row["final_terrain_level"] = round(vals[-1], 3)
         row["max_terrain_level"] = round(max(vals), 3)
     else:
-        print(f"[warn] '{TERRAIN_TAG}' not found in TensorBoard logs")
+        print(f"[warn] none of {TERRAIN_TAGS} found in TensorBoard logs")
+    for name, tag in TERRAIN_TYPE_TAGS.items():
+        if tag in scalars:
+            vals = [p[1] for p in scalars[tag]]
+            row[f"final_{name}_level"] = round(vals[-1], 3)
+            row[f"max_{name}_level"] = round(max(vals), 3)
     for tag in EP_LEN_TAGS:
         if tag in scalars:
             row["final_mean_episode_length"] = round(scalars[tag][-1][1], 1)
@@ -137,6 +150,27 @@ def summarize(run_dir: Path) -> dict:
         else:
             print(f"[warn] no params/git.yaml in {run_dir.name} and could not infer a commit from the folder name")
     return row
+
+
+def migrate_csv_header():
+    """If runs.csv was written with an older column set, rewrite it with COLUMNS (new columns left empty)."""
+    if not CSV_PATH.exists():
+        return
+    with open(CSV_PATH, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames == COLUMNS:
+            return
+        old_cols = reader.fieldnames or []
+        rows = list(reader)
+    dropped = [c for c in old_cols if c not in COLUMNS]
+    if dropped:
+        raise SystemExit(f"{CSV_PATH} has columns not in COLUMNS ({dropped}); refusing to rewrite it")
+    with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS)
+        w.writeheader()
+        for r in rows:
+            w.writerow({c: r.get(c, "") for c in COLUMNS})
+    print(f"Rewrote {CSV_PATH} header to the current columns ({len(rows)} existing rows kept)")
 
 
 def pick_latest(root: Path) -> Path:
@@ -181,6 +215,7 @@ def main():
         return
 
     CSV_PATH.parent.mkdir(parents=True, exist_ok=True)
+    migrate_csv_header()
     new_file = not CSV_PATH.exists()
     with open(CSV_PATH, "a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS)
