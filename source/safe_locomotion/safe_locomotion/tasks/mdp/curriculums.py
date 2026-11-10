@@ -105,7 +105,7 @@ def _terrain_type_index(terrain: TerrainImporter) -> tuple[list[str], torch.Tens
 def terrain_levels_vel_logged(
     env: ManagerBasedRLEnv, env_ids: Sequence[int], asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> dict[str, torch.Tensor]:
-    """Isaac Lab's ``terrain_levels_vel`` (identical promotion/demotion logic), returning a dict for logging.
+    """Isaac Lab's ``terrain_levels_vel`` (same promotion/demotion logic, but envs that have not run an episode yet are skipped), returning a dict for logging.
 
     Isaac Lab logs each key as ``Curriculum/terrain_levels/<key>``:
       - ``mean``: mean terrain level over all envs (what the original term returned).
@@ -113,7 +113,7 @@ def terrain_levels_vel_logged(
       - ``<type>/frac_promoted``, ``<type>/frac_demoted``: among the envs of that type being reset now.
     Everything beyond the ``update_env_origins`` call is read-only, so learning is unaffected.
     """
-    # --- identical to isaaclab_tasks...mdp.curriculums.terrain_levels_vel ---
+    # --- same as isaaclab_tasks...mdp.curriculums.terrain_levels_vel, except for the `ran` mask below ---
     asset: Articulation = env.scene[asset_cfg.name]
     terrain: TerrainImporter = env.scene.terrain
     command = env.command_manager.get_command("base_velocity")
@@ -124,6 +124,11 @@ def terrain_levels_vel_logged(
     # robots that walked less than half of their required distance go to simpler terrains
     move_down = distance < torch.norm(command[env_ids, :2], dim=1) * env.max_episode_length_s * 0.5
     move_down *= ~move_up
+    # v1 change: envs whose episode has not run yet (episode_length_buf == 0, i.e. the initial reset at env creation,
+    # when robots still sit at their grid spawn positions far from the terrain origins) are neither promoted nor demoted
+    ran = env.episode_length_buf[env_ids] > 0
+    move_up &= ran
+    move_down &= ran
     # update terrain levels
     terrain.update_env_origins(env_ids, move_up, move_down)
     # --- end of identical section; logging below only reads ---
