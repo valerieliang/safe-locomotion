@@ -57,7 +57,7 @@ python scripts\rsl_rl\play.py --task SafeLoco-G1-B0-v0 --num_envs 16
 python scripts\rsl_rl\play.py --task SafeLoco-G1-B0-v0 --num_envs 16 --headless --video --video_length 500
 ```
 
-All runs use `max_iterations = 10000` (set in `rsl_rl_ppo_cfg.py`). Training seeds 0, 1, 2, ...;
+v0 runs use `max_iterations = 10000`, v1 runs 15000 (set in `rsl_rl_ppo_cfg.py`). Training seeds 0, 1, 2, ...;
 seed `1234567` is reserved for the held-out eval terrain.
 
 After every finished run, **before changing any code**:
@@ -65,6 +65,28 @@ After every finished run, **before changing any code**:
 ```powershell
 python scripts\log_run.py --variant B0 --run_dir logs\rsl_rl\safeloco_g1_b0_v0\<run folder>
 ```
+
+## SafeLoco-G1-B0-v1 (final-experiment environment)
+
+`SafeLoco-G1-B0-v1` is B0-v0 plus the changes below; v0 stays registered so old checkpoints load in `play.py`.
+Logs go to `logs/rsl_rl/safeloco_g1_b0_v1/`, `max_iterations = 15000`.
+
+- **Height scan** (Rudin et al.): 187 rays (17 x 11 grid, 1.6 x 1.0 m, torso_link) in both policy and critic groups, `clip (-1, 1)`,
+  `Unoise(-0.1, 0.1)` on the policy copy only. History is per term (5 for proprioception, 1 for the scan), so the actor
+  input is 96*5 + 187 = 667 and the critic 99*5 + 187 = 682.
+- **Logging only (cannot change learning)**:
+  - `Curriculum/terrain_levels/<key>`: overall mean level; per type (flat / stairs / ramp) mean and max level, and the
+    fraction promoted / demoted among the envs being reset; per-type means of the episode safety counters.
+    `terrain_levels_vel_logged` has the same promotion/demotion code as Isaac Lab's `terrain_levels_vel`.
+  - `mdp/safety_counters.py`: per-episode counters (joint position / velocity limit steps, undesired-contact steps, fell,
+    distance, path length), definitions from `terrain_spec.md` section 7. Registered as a reward term with weight 1.0 that
+    returns exactly 0 and only reads state. A later promotion rule reads them with `get_safety_counters(env)`.
+  - `curriculum_<iter>.pt` is saved next to every `model_<iter>.pt` (per-env terrain level/type, command ranges,
+    step counter) and restored by `train.py --resume`.
+  - Check: a 2-iteration run with and without these terms gives bit-identical losses, rewards and episode lengths, and
+    `compare_env_yaml.py` shows only the logging differences (`terrain_levels.func`, `rewards.safety_counters`).
+    Why: the counters add 0.0 to the reward and only read simulator state (no writes, no random numbers); the curriculum
+    function's extra lines run after `update_env_origins` and only read; saving writes a file; restoring runs only on `--resume`.
 
 ## Adding a variant
 
