@@ -8,7 +8,7 @@
   - `source/safe_locomotion/safe_locomotion/assets/unitree.py`: G1 config only; model dir read from an env var
   - `source/safe_locomotion/safe_locomotion/tasks/g1/velocity_env_cfg.py`: modified for B0 (see file header)
   - `source/safe_locomotion/safe_locomotion/tasks/g1/rsl_rl_ppo_cfg.py`: modified for B0 (see file header)
-  - `source/safe_locomotion/safe_locomotion/tasks/mdp/**`: unchanged
+  - `source/safe_locomotion/safe_locomotion/tasks/mdp/**`: copied from unitree_rl_lab, with two changes: `terrain_relative.py` is new (our terrain-relative height terms, not from upstream) and `mdp/__init__.py` has one added import (`from .terrain_relative import *`); the rest is unchanged
   - `source/safe_locomotion/safe_locomotion/parse_cfg.py`: unchanged
   - `scripts/rsl_rl/train.py`, `play.py`, `cli_args.py`: task registration changed
 
