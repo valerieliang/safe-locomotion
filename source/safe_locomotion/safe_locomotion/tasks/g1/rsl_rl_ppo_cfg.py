@@ -39,3 +39,8 @@ class BasePPORunnerCfg(RslRlOnPolicyRunnerCfg):
         desired_kl=0.01,
         max_grad_norm=1.0,
     )
+
+
+@configclass
+class BaseV1PPORunnerCfg(BasePPORunnerCfg):
+    """PPO settings for SafeLoco-G1-B0-v1 (logs go to logs/rsl_rl/safeloco_g1_b0_v1/)."""
