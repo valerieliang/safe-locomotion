@@ -105,6 +105,12 @@ from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlVecEnvWrapper
 from isaaclab_tasks.utils import get_checkpoint_path
 from isaaclab_tasks.utils.hydra import hydra_task_config
 
+from safe_locomotion.tasks.mdp.curriculum_state import (
+    curriculum_path_for,
+    restore_curriculum_state,
+    save_curriculum_state,
+)
+
 
 torch.backends.cuda.matmul.allow_tf32 = True
 torch.backends.cudnn.allow_tf32 = True
@@ -179,11 +185,25 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     runner = OnPolicyRunner(env, agent_cfg.to_dict(), log_dir=log_dir, device=agent_cfg.device)
     # write git state to logs
     runner.add_git_repo_to_log(__file__)
+    # save the curriculum state (terrain levels/types, command ranges) next to every model_<iter>.pt
+    _orig_save = runner.save
+
+    def _save_with_curriculum(path, infos=None):
+        _orig_save(path, infos)
+        save_curriculum_state(env.unwrapped, curriculum_path_for(path))
+
+    runner.save = _save_with_curriculum
     # load the checkpoint
     if agent_cfg.resume or agent_cfg.algorithm.class_name == "Distillation":
         print(f"[INFO]: Loading model checkpoint from: {resume_path}")
         # load previously trained model
         runner.load(resume_path)
+        # restore the curriculum state saved next to the checkpoint (terrain levels/types, command ranges)
+        _cur_path = curriculum_path_for(resume_path)
+        if os.path.isfile(_cur_path):
+            restore_curriculum_state(env.unwrapped, torch.load(_cur_path))
+        else:
+            print(f"[WARN] no curriculum state at {_cur_path}; terrain levels and command ranges restart from scratch")
 
     # dump the configuration into log-directory
     dump_yaml(os.path.join(log_dir, "params", "env.yaml"), env_cfg)
