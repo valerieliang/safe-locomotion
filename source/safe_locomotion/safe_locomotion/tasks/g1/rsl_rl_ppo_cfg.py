@@ -1,5 +1,5 @@
 # Adapted from unitree_rl_lab (commit 4960b84), tasks/locomotion/agents/rsl_rl_ppo_cfg.py. Apache-2.0.
-# B0 changes: max_iterations 10000, clip_actions 10.0, noise_std_type "log".
+# B0 changes: max_iterations 10000 (15000 for v1), clip_actions 10.0, noise_std_type "log".
 
 # Copyright (c) 2022-2025, The Isaac Lab Project Developers.
 # All rights reserved.
@@ -44,3 +44,5 @@ class BasePPORunnerCfg(RslRlOnPolicyRunnerCfg):
 @configclass
 class BaseV1PPORunnerCfg(BasePPORunnerCfg):
     """PPO settings for SafeLoco-G1-B0-v1 (logs go to logs/rsl_rl/safeloco_g1_b0_v1/)."""
+
+    max_iterations = 15000
