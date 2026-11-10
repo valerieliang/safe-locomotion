@@ -15,6 +15,7 @@ source/safe_locomotion/safe_locomotion/
   tasks/mdp/                   reward / observation / command / curriculum functions (from unitree_rl_lab)
 scripts/rsl_rl/train.py        train a task
 scripts/rsl_rl/play.py         watch / record a trained policy, export policy.pt + .onnx
+scripts/row_sweep.py            sweep a checkpoint over terrain type x row (v1)
 scripts/log_run.py             append a finished run to runs/runs.csv
 scripts/compare_env_yaml.py    prove two runs used identical settings
 runs/runs.csv                  experiment record (checkpoints are NOT in git)
@@ -87,6 +88,11 @@ Logs go to `logs/rsl_rl/safeloco_g1_b0_v1/`, `max_iterations = 15000`.
     `compare_env_yaml.py` shows only the logging differences (`terrain_levels.func`, `rewards.safety_counters`).
     Why: the counters add 0.0 to the reward and only read simulator state (no writes, no random numbers); the curriculum
     function's extra lines run after `update_env_origins` and only read; saving writes a file; restoring runs only on `--resume`.
+
+- **Videos at a chosen terrain**: `python scripts\rsl_rl\play.py --task SafeLoco-G1-B0-v1 --checkpoint <model.pt> --headless --video --video_length 500 --num_envs 8 --terrain_type stairs --terrain_row 8`
+  pins all robots to that type/row (constant forward command 0.5 m/s, curriculum off, no pushes, camera follows robot 0).
+- **Row sweep** (quick capability check, not the official eval): `python scripts\row_sweep.py --headless --checkpoint <model.pt>`
+  runs 50 robots per (type, row) for one 20 s episode at 0.5 m/s, prints a table per type and writes a CSV to `outputs/`.
 
 ## Adding a variant
 
