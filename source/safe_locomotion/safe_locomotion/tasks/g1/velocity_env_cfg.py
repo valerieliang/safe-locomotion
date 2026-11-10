@@ -564,3 +564,38 @@ class RobotPlayEnvV1Cfg(RobotEnvV1Cfg):
         self.scene.terrain.terrain_generator.num_rows = 2
         self.scene.terrain.terrain_generator.num_cols = 10
         self.commands.base_velocity.ranges = self.commands.base_velocity.limit_ranges
+
+
+@configclass
+class NoCurriculumCfg:
+    """No curriculum terms (terrain levels and command ranges stay where they are put)."""
+
+
+@configclass
+class RobotPlayPinnedEnvV1Cfg(RobotEnvV1Cfg):
+    """B0-v1 for videos and capability sweeps: robots are pinned to a terrain type/row (``mdp.pin_terrain``),
+    commanded with a constant forward velocity, curriculum off, no pushes, camera follows robot 0.
+
+    The full 10 x 20 terrain grid is kept (row r = the same difficulty as training row r). Pinning is applied after the
+    env is created: play.py ``--terrain_type/--terrain_row`` and scripts/row_sweep.py call ``mdp.pin_terrain``.
+    """
+
+    forward_speed: float = 0.5  # commanded vx (m/s); vy and yaw rate are 0
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.num_envs = 32
+        self.curriculum = NoCurriculumCfg()
+        # post_init of the base class turned the generator's curriculum mode off (no terrain_levels term); rows are needed
+        self.scene.terrain.terrain_generator.curriculum = True
+        self.events.push_robot = None
+        cmd = self.commands.base_velocity
+        cmd.ranges = mdp.UniformLevelVelocityCommandCfg.Ranges(
+            lin_vel_x=(self.forward_speed, self.forward_speed), lin_vel_y=(0.0, 0.0), ang_vel_z=(0.0, 0.0)
+        )
+        cmd.rel_standing_envs = 0.0
+        cmd.debug_vis = False  # no command arrows in videos
+        self.viewer.origin_type = "asset_root"
+        self.viewer.asset_name = "robot"
+        self.viewer.env_index = 0
+        self.viewer.eye = (2.5, 2.5, 1.5)

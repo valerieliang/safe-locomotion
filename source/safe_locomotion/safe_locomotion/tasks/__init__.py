@@ -30,6 +30,7 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{_G1}.velocity_env_cfg:RobotEnvV1Cfg",
         "play_env_cfg_entry_point": f"{_G1}.velocity_env_cfg:RobotPlayEnvV1Cfg",
+        "play_pinned_env_cfg_entry_point": f"{_G1}.velocity_env_cfg:RobotPlayPinnedEnvV1Cfg",
         "rsl_rl_cfg_entry_point": f"{_G1}.rsl_rl_ppo_cfg:BaseV1PPORunnerCfg",
     },
 )
