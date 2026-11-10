@@ -21,3 +21,15 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{_G1}.rsl_rl_ppo_cfg:BasePPORunnerCfg",
     },
 )
+
+# B0-v1: final-experiment environment (v0 stays registered so old checkpoints still load in play.py).
+gym.register(
+    id="SafeLoco-G1-B0-v1",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{_G1}.velocity_env_cfg:RobotEnvV1Cfg",
+        "play_env_cfg_entry_point": f"{_G1}.velocity_env_cfg:RobotPlayEnvV1Cfg",
+        "rsl_rl_cfg_entry_point": f"{_G1}.rsl_rl_ppo_cfg:BaseV1PPORunnerCfg",
+    },
+)

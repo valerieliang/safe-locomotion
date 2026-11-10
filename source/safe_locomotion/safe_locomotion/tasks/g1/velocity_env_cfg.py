@@ -455,3 +455,17 @@ class RobotPlayEnvCfg(RobotEnvCfg):
         self.scene.terrain.terrain_generator.num_rows = 2
         self.scene.terrain.terrain_generator.num_cols = 10
         self.commands.base_velocity.ranges = self.commands.base_velocity.limit_ranges
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# SafeLoco-G1-B0-v1: B0 with the final-experiment environment changes. Everything below is v1 only; v0 above is
+# frozen so old v0 checkpoints still load in play.py.
+# ----------------------------------------------------------------------------------------------------------------
+@configclass
+class RobotEnvV1Cfg(RobotEnvCfg):
+    """B0-v1 training environment (see the changes listed in the commits on infra/final-env)."""
+
+
+@configclass
+class RobotPlayEnvV1Cfg(RobotPlayEnvCfg):
+    """Play environment for B0-v1."""
