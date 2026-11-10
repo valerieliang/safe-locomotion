@@ -462,8 +462,69 @@ class RobotPlayEnvCfg(RobotEnvCfg):
 # frozen so old v0 checkpoints still load in play.py.
 # ----------------------------------------------------------------------------------------------------------------
 @configclass
+class ObservationsV1Cfg(ObservationsCfg):
+    """v1 observations: v0 proprioception (5-step history) + a 187-ray height scan (no history), as in Rudin et al.
+
+    History is set per term (the group-level history_length is None) so the height scan is not stacked.
+    Height scan settings match Isaac Lab's rough-terrain velocity config (Unoise(-0.1, 0.1) on the policy copy,
+    clip (-1, 1)); the critic copy has no noise.
+    """
+
+    @configclass
+    class PolicyCfg(ObservationsCfg.PolicyCfg):
+        height_scan = ObsTerm(
+            func=mdp.height_scan,
+            params={"sensor_cfg": SceneEntityCfg("height_scanner")},
+            noise=Unoise(n_min=-0.1, n_max=0.1),
+            clip=(-1.0, 1.0),
+        )
+
+        def __post_init__(self):
+            super().__post_init__()
+            self.history_length = None  # per-term history below (a group-level value would override it)
+            for name in (
+                "base_ang_vel",
+                "projected_gravity",
+                "velocity_commands",
+                "joint_pos_rel",
+                "joint_vel_rel",
+                "last_action",
+            ):
+                getattr(self, name).history_length = 5
+            self.height_scan.history_length = 1
+
+    @configclass
+    class CriticCfg(ObservationsCfg.CriticCfg):
+        height_scan = ObsTerm(
+            func=mdp.height_scan,
+            params={"sensor_cfg": SceneEntityCfg("height_scanner")},
+            clip=(-1.0, 1.0),
+        )
+
+        def __post_init__(self):
+            super().__post_init__()
+            self.history_length = None
+            for name in (
+                "base_lin_vel",
+                "base_ang_vel",
+                "projected_gravity",
+                "velocity_commands",
+                "joint_pos_rel",
+                "joint_vel_rel",
+                "last_action",
+            ):
+                getattr(self, name).history_length = 5
+            self.height_scan.history_length = 1
+
+    policy: PolicyCfg = PolicyCfg()
+    critic: CriticCfg = CriticCfg()
+
+
+@configclass
 class RobotEnvV1Cfg(RobotEnvCfg):
     """B0-v1 training environment (see the changes listed in the commits on infra/final-env)."""
+
+    observations: ObservationsV1Cfg = ObservationsV1Cfg()
 
 
 @configclass
