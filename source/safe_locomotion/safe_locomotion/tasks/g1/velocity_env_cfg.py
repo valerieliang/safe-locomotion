@@ -529,13 +529,38 @@ class CurriculumV1Cfg:
 
 
 @configclass
+class RewardsV1Cfg(RewardsCfg):
+    """v0 rewards + the safety-counter hook (returns exactly 0, so the reward is unchanged; see mdp/safety_counters.py).
+
+    Its weight must be non-zero: Isaac Lab skips reward terms with weight == 0, and the term would never run.
+    """
+
+    safety_counters = RewTerm(
+        func=mdp.SafetyCounters,
+        weight=1.0,
+        params={
+            "threshold": 1.0,
+            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=["(?!.*ankle.*).*"]),  # same as undesired_contacts
+        },
+    )
+
+
+@configclass
 class RobotEnvV1Cfg(RobotEnvCfg):
     """B0-v1 training environment (see the changes listed in the commits on infra/final-env)."""
 
     observations: ObservationsV1Cfg = ObservationsV1Cfg()
     curriculum: CurriculumV1Cfg = CurriculumV1Cfg()
+    rewards: RewardsV1Cfg = RewardsV1Cfg()
 
 
 @configclass
-class RobotPlayEnvV1Cfg(RobotPlayEnvCfg):
-    """Play environment for B0-v1."""
+class RobotPlayEnvV1Cfg(RobotEnvV1Cfg):
+    """Play environment for B0-v1 (same settings as RobotPlayEnvCfg, on the v1 observations/curriculum/rewards)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.num_envs = 32
+        self.scene.terrain.terrain_generator.num_rows = 2
+        self.scene.terrain.terrain_generator.num_cols = 10
+        self.commands.base_velocity.ranges = self.commands.base_velocity.limit_ranges
