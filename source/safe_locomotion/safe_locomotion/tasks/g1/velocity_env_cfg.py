@@ -455,3 +455,147 @@ class RobotPlayEnvCfg(RobotEnvCfg):
         self.scene.terrain.terrain_generator.num_rows = 2
         self.scene.terrain.terrain_generator.num_cols = 10
         self.commands.base_velocity.ranges = self.commands.base_velocity.limit_ranges
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# SafeLoco-G1-B0-v1: B0 with the final-experiment environment changes. Everything below is v1 only; v0 above is
+# frozen so old v0 checkpoints still load in play.py.
+# ----------------------------------------------------------------------------------------------------------------
+@configclass
+class ObservationsV1Cfg(ObservationsCfg):
+    """v1 observations: v0 proprioception (5-step history) + a 187-ray height scan (no history), as in Rudin et al.
+
+    History is set per term (the group-level history_length is None) so the height scan is not stacked.
+    Height scan settings match Isaac Lab's rough-terrain velocity config (Unoise(-0.1, 0.1) on the policy copy,
+    clip (-1, 1)); the critic copy has no noise.
+    """
+
+    @configclass
+    class PolicyCfg(ObservationsCfg.PolicyCfg):
+        height_scan = ObsTerm(
+            func=mdp.height_scan,
+            params={"sensor_cfg": SceneEntityCfg("height_scanner")},
+            noise=Unoise(n_min=-0.1, n_max=0.1),
+            clip=(-1.0, 1.0),
+        )
+
+        def __post_init__(self):
+            super().__post_init__()
+            self.history_length = None  # per-term history below (a group-level value would override it)
+            for name in (
+                "base_ang_vel",
+                "projected_gravity",
+                "velocity_commands",
+                "joint_pos_rel",
+                "joint_vel_rel",
+                "last_action",
+            ):
+                getattr(self, name).history_length = 5
+            self.height_scan.history_length = 1
+
+    @configclass
+    class CriticCfg(ObservationsCfg.CriticCfg):
+        height_scan = ObsTerm(
+            func=mdp.height_scan,
+            params={"sensor_cfg": SceneEntityCfg("height_scanner")},
+            clip=(-1.0, 1.0),
+        )
+
+        def __post_init__(self):
+            super().__post_init__()
+            self.history_length = None
+            for name in (
+                "base_lin_vel",
+                "base_ang_vel",
+                "projected_gravity",
+                "velocity_commands",
+                "joint_pos_rel",
+                "joint_vel_rel",
+                "last_action",
+            ):
+                getattr(self, name).history_length = 5
+            self.height_scan.history_length = 1
+
+    policy: PolicyCfg = PolicyCfg()
+    critic: CriticCfg = CriticCfg()
+
+
+@configclass
+class CurriculumV1Cfg:
+    """v1 curriculum: same terms as v0, with the terrain term replaced by its logging copy (same logic)."""
+
+    terrain_levels = CurrTerm(func=mdp.terrain_levels_vel_logged)
+    lin_vel_cmd_levels = CurrTerm(mdp.lin_vel_cmd_levels)
+
+
+@configclass
+class RewardsV1Cfg(RewardsCfg):
+    """v0 rewards + the safety-counter hook (returns exactly 0, so the reward is unchanged; see mdp/safety_counters.py).
+
+    Its weight must be non-zero: Isaac Lab skips reward terms with weight == 0, and the term would never run.
+    """
+
+    safety_counters = RewTerm(
+        func=mdp.SafetyCounters,
+        weight=1.0,
+        params={
+            "threshold": 1.0,
+            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=["(?!.*ankle.*).*"]),  # same as undesired_contacts
+        },
+    )
+
+
+@configclass
+class RobotEnvV1Cfg(RobotEnvCfg):
+    """B0-v1 training environment (see the changes listed in the commits on infra/final-env)."""
+
+    observations: ObservationsV1Cfg = ObservationsV1Cfg()
+    curriculum: CurriculumV1Cfg = CurriculumV1Cfg()
+    rewards: RewardsV1Cfg = RewardsV1Cfg()
+
+
+@configclass
+class RobotPlayEnvV1Cfg(RobotEnvV1Cfg):
+    """Play environment for B0-v1 (same settings as RobotPlayEnvCfg, on the v1 observations/curriculum/rewards)."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.num_envs = 32
+        self.scene.terrain.terrain_generator.num_rows = 2
+        self.scene.terrain.terrain_generator.num_cols = 10
+        self.commands.base_velocity.ranges = self.commands.base_velocity.limit_ranges
+
+
+@configclass
+class NoCurriculumCfg:
+    """No curriculum terms (terrain levels and command ranges stay where they are put)."""
+
+
+@configclass
+class RobotPlayPinnedEnvV1Cfg(RobotEnvV1Cfg):
+    """B0-v1 for videos and capability sweeps: robots are pinned to a terrain type/row (``mdp.pin_terrain``),
+    commanded with a constant forward velocity, curriculum off, no pushes, camera follows robot 0.
+
+    The full 10 x 20 terrain grid is kept (row r = the same difficulty as training row r). Pinning is applied after the
+    env is created: play.py ``--terrain_type/--terrain_row`` and scripts/row_sweep.py call ``mdp.pin_terrain``.
+    """
+
+    forward_speed: float = 0.5  # commanded vx (m/s); vy and yaw rate are 0
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.num_envs = 32
+        self.curriculum = NoCurriculumCfg()
+        # post_init of the base class turned the generator's curriculum mode off (no terrain_levels term); rows are needed
+        self.scene.terrain.terrain_generator.curriculum = True
+        self.events.push_robot = None
+        cmd = self.commands.base_velocity
+        cmd.ranges = mdp.UniformLevelVelocityCommandCfg.Ranges(
+            lin_vel_x=(self.forward_speed, self.forward_speed), lin_vel_y=(0.0, 0.0), ang_vel_z=(0.0, 0.0)
+        )
+        cmd.rel_standing_envs = 0.0
+        cmd.debug_vis = False  # no command arrows in videos
+        self.viewer.origin_type = "asset_root"
+        self.viewer.asset_name = "robot"
+        self.viewer.env_index = 0
+        self.viewer.eye = (2.5, 2.5, 1.5)

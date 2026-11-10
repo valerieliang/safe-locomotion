@@ -8,3 +8,6 @@ from .curriculums import *  # noqa: F401, F403
 from .observations import *  # noqa: F401, F403
 from .rewards import *  # noqa: F401, F403
 from .terrain_relative import *  # noqa: F401, F403
+from .safety_counters import *  # noqa: F401, F403
+from .curriculum_state import *  # noqa: F401, F403
+from .pinning import *  # noqa: F401, F403

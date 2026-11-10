@@ -32,6 +32,17 @@ parser.add_argument(
     action="store_true",
     help="Use the pre-trained checkpoint from Nucleus.",
 )
+parser.add_argument(
+    "--terrain_type",
+    type=str,
+    default=None,
+    choices=["flat", "stairs", "ramp"],
+    help="Pin all robots to this terrain type (uses the pinned play config: constant forward command, curriculum off, no pushes). SafeLoco-G1-B0-v1 only.",
+)
+parser.add_argument("--terrain_row", type=int, default=0, help="Terrain row (difficulty level 0-9) for --terrain_type.")
+parser.add_argument(
+    "--forward_speed", type=float, default=None, help="Constant forward command in m/s for --terrain_type (default 0.5)."
+)
 parser.add_argument("--real-time", action="store_true", default=False, help="Run in real-time, if possible.")
 # append RSL-RL cli arguments
 cli_args.add_rsl_rl_args(parser)
@@ -65,6 +76,7 @@ from isaaclab_tasks.utils import get_checkpoint_path
 
 import safe_locomotion.tasks  # noqa: F401
 from safe_locomotion.parse_cfg import parse_env_cfg
+from safe_locomotion.tasks.mdp.pinning import pin_terrain
 
 
 def main():
@@ -75,8 +87,10 @@ def main():
         device=args_cli.device,
         num_envs=args_cli.num_envs,
         use_fabric=not args_cli.disable_fabric,
-        entry_point_key="play_env_cfg_entry_point",
+        entry_point_key="play_pinned_env_cfg_entry_point" if args_cli.terrain_type else "play_env_cfg_entry_point",
     )
+    if args_cli.terrain_type and args_cli.forward_speed is not None:
+        env_cfg.commands.base_velocity.ranges.lin_vel_x = (args_cli.forward_speed, args_cli.forward_speed)
     agent_cfg: RslRlOnPolicyRunnerCfg = cli_args.parse_rsl_rl_cfg(args_cli.task, args_cli)
 
     # specify directory for logging experiments
@@ -116,6 +130,12 @@ def main():
 
     # wrap around environment for rsl-rl
     env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
+
+    # pin robots to the requested terrain type/row, then reset so they spawn there
+    if args_cli.terrain_type:
+        pin_terrain(env.unwrapped, args_cli.terrain_type, args_cli.terrain_row)
+        env.reset()
+        print(f"[INFO] Pinned {env.unwrapped.num_envs} robots to terrain={args_cli.terrain_type} row={args_cli.terrain_row}")
 
     print(f"[INFO]: Loading model checkpoint from: {resume_path}")
     # load previously trained model
