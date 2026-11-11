@@ -132,6 +132,14 @@ def terrain_levels_vel_logged(
     # update terrain levels
     terrain.update_env_origins(env_ids, move_up, move_down)
     # --- end of identical section; logging below only reads ---
+    return _terrain_log(env, env_ids, move_up, move_down)
+
+
+def _terrain_log(
+    env: ManagerBasedRLEnv, env_ids: Sequence[int], move_up: torch.Tensor, move_down: torch.Tensor
+) -> dict[str, torch.Tensor]:
+    """Read-only logging shared by every terrain curriculum term (call after ``update_env_origins``)."""
+    terrain: TerrainImporter = env.scene.terrain
     levels = terrain.terrain_levels
     out = {"mean": torch.mean(levels.float())}
     names, col_idx = _terrain_type_index(terrain)
@@ -152,4 +160,86 @@ def terrain_levels_vel_logged(
                 ids = reset_ids[resetting]
                 for key in ("joint_pos_limit_steps", "joint_vel_limit_steps", "contact_steps", "fell", "distance"):
                     out[f"{name}/ep_{key}"] = getattr(counters, key)[ids].float().mean()
+    return out
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Safety-gated terrain curricula (S1, S2, S3)
+# ----------------------------------------------------------------------------------------------------------------
+def terrain_levels_safety_gated(
+    env: ManagerBasedRLEnv,
+    env_ids: Sequence[int],
+    mode: str = "S1",
+    max_joint_limit_frac: float = 0.05,
+    max_contact_frac: float = 0.05,
+    tighten: float = 0.0,
+    alpha: float = 0.5,
+    promote_score: float = 0.85,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> dict[str, torch.Tensor]:
+    """Terrain curriculum that promotes only robots that walked far AND safely. Demotion is unchanged from B0.
+
+    Safety quantities come from the per-episode counters (``SafetyCounters``; the curriculum runs before the managers
+    reset, so they hold full-episode values). Step counts are turned into fractions of the episode's steps, so a
+    robot that fell early is not judged on a shorter window than one that ran all 20 s:
+
+        jl  = joint_limit_steps / episode_steps    (joint position or velocity limit exceeded; terrain_spec s7)
+        con = contact_steps     / episode_steps    (non-ankle contact above 1 N; terrain_spec s7)
+        far = distance > terrain_size / 2          (B0's promotion test)
+
+    Modes:
+        S1  hard gate:   promote iff far and not fell and jl <= max_joint_limit_frac and con <= max_contact_frac
+        S2  soft score:  safety = 0 if fell else 1 - clip(0.5 * jl / max_joint_limit_frac + 0.5 * con / max_contact_frac, 0, 1)
+                         dist   = clip(distance / (terrain_size / 2), 0, 1)
+                         promote iff alpha * dist + (1 - alpha) * safety >= promote_score
+                         (the defaults let a perfectly safe robot be promoted at 70 % of the B0 distance, and an
+                         unsafe one never: with safety 0 the maximum score is alpha = 0.5 < 0.85)
+        S3  adaptive:    S1 with both thresholds shrunk linearly with the robot's current level:
+                         thr(level) = thr * (1 - tighten * level / (num_rows - 1)); ``tighten`` in [0, 1)
+                         tighten = 0 is exactly S1.
+
+    ``mode`` is one of "S1", "S2", "S3". Extra log keys (``Curriculum/terrain_levels/...``):
+        ``frac_blocked``  among resetting envs: far enough for B0 but refused promotion by the safety rule.
+        ``frac_far``      among resetting envs: B0 would have promoted.
+    """
+    if mode not in ("S1", "S2", "S3"):
+        raise ValueError(f"unknown safety-gate mode {mode!r}")
+    asset: Articulation = env.scene[asset_cfg.name]
+    terrain: TerrainImporter = env.scene.terrain
+    command = env.command_manager.get_command("base_velocity")
+    counters = get_safety_counters(env)
+
+    half = terrain.cfg.terrain_generator.size[0] / 2
+    distance = torch.norm(asset.data.root_pos_w[env_ids, :2] - env.scene.env_origins[env_ids, :2], dim=1)
+    far = distance > half
+    ran = env.episode_length_buf[env_ids] > 0  # skip the initial reset (see terrain_levels_vel_logged)
+
+    steps = counters.episode_steps[env_ids].clamp(min=1).float()
+    jl = counters.joint_limit_steps[env_ids].float() / steps
+    con = counters.contact_steps[env_ids].float() / steps
+    fell = counters.fell[env_ids]
+
+    if mode == "S2":
+        unsafe = 0.5 * jl / max_joint_limit_frac + 0.5 * con / max_contact_frac
+        safety = (1.0 - unsafe.clamp(0.0, 1.0)) * (~fell).float()
+        score = alpha * (distance / half).clamp(0.0, 1.0) + (1.0 - alpha) * safety
+        promote = score >= promote_score
+    else:
+        scale = 1.0
+        if mode == "S3":
+            num_rows = terrain.cfg.terrain_generator.num_rows
+            level = terrain.terrain_levels[env_ids].float()
+            scale = 1.0 - tighten * level / max(num_rows - 1, 1)
+        safe = (~fell) & (jl <= max_joint_limit_frac * scale) & (con <= max_contact_frac * scale)
+        promote = far & safe
+
+    move_up = promote & ran
+    # demotion: identical to B0 (walked less than half of the commanded distance)
+    move_down = distance < torch.norm(command[env_ids, :2], dim=1) * env.max_episode_length_s * 0.5
+    move_down = move_down & ~(far | move_up) & ran
+    terrain.update_env_origins(env_ids, move_up, move_down)
+
+    out = _terrain_log(env, env_ids, move_up, move_down)
+    out["frac_far"] = (far & ran).float().mean()
+    out["frac_blocked"] = (far & ran & ~move_up).float().mean()
     return out

@@ -94,6 +94,27 @@ Logs go to `logs/rsl_rl/safeloco_g1_b0_v1/`, `max_iterations = 15000`.
 - **Row sweep** (quick capability check, not the official eval): `python scripts\row_sweep.py --headless --checkpoint <model.pt>`
   runs 50 robots per (type, row) for one 20 s episode at 0.5 m/s, prints a table per type and writes a CSV to `outputs/`.
 
+## Variants (B1, S1, S2, S3) — task ids `SafeLoco-G1-<variant>-v1`
+
+All are B0-v1 plus one change. **Not yet run or tested in Isaac Sim** (written without a GPU): first run a 2-iteration smoke
+test per task and `compare_env_yaml.py` against a B0-v1 run; expected differences are listed below.
+
+| Task | Only difference from B0-v1 |
+|---|---|
+| `B1` | reward weights `dof_pos_limits` -5 -> -20, `undesired_contacts` -1 -> -4 (`RewardsB1Cfg`) |
+| `S1` | `terrain_levels` = `terrain_levels_safety_gated(mode="S1")`: promote iff walked > half a tile AND not fell AND joint-limit step fraction <= 5 % AND contact step fraction <= 5 % |
+| `S2` | soft score `0.5*dist + 0.5*safety >= 0.85` (dist = distance / half tile clipped to 1; safety = 0 if fell else 1 - clip(0.5*jl/5% + 0.5*con/5%)) |
+| `S3` | S1 with thresholds shrinking linearly with level, to 40 % of the base value at the top row (`tighten=0.6`) |
+
+Demotion is identical to B0 in all of them. Extra curriculum logs: `Curriculum/terrain_levels/frac_far` (B0 would promote) and
+`frac_blocked` (far enough but refused by the safety rule), the stall diagnostic from the plan's risk table.
+**All thresholds (5 %, 0.85, 0.6, B1 weights) are first guesses**: set them from the B0-v1 `ep_joint_*_steps` / `ep_contact_steps` logs
+(e.g. so S1 would block roughly a third to a half of B0's promotions) and record the justification here.
+Safety fractions use steps / episode_steps from `SafetyCounters`, matching `terrain_spec.md` section 7 definitions.
+
+**To run everything, follow [RUNBOOK.md](RUNBOOK.md)** (smoke test, thresholds, training, analysis, videos).
+`scripts/run_variant.ps1` trains + logs + sweeps one variant/seed; `scripts/aggregate_sweeps.py` and `scripts/plot_training.py` make the report plots; `report/main.tex` is the report skeleton.
+
 ## Adding a variant
 
 Add a new env config class (subclass `RobotEnvCfg`) that changes **only** the variant's piece
