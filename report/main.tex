@@ -1,0 +1,86 @@
+% Skeleton for the 5-6 page paper summary + proposed improvement + empirical evidence.
+% Draft text is from the project plan and terrain_spec.md. Claims about Rudin et al. should be checked against the
+% paper before submission. TODO markers need results from RUNBOOK.md step 4.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx,booktabs,amsmath,hyperref}
+\graphicspath{{../outputs/report/}}
+
+\title{Safety-Gated Terrain Curriculum for Legged Locomotion}
+\author{TODO team names}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We summarize Rudin et al.\ (CoRL 2021), who train legged locomotion with thousands of parallel simulated robots on one GPU,
+and extend their terrain curriculum. The original promotes a robot to harder terrain when it walks far enough; we promote only
+when it walks far \emph{and} safely, and test whether this reduces failures and constraint violations on hard terrain
+at little cost in capability.
+\end{abstract}
+
+\section{Paper summary}
+\subsection{Problem}
+RL locomotion policies used to need days of training. Rudin et al.\ show that thousands of simulated robots on a single GPU
+reduce this to minutes. The contribution is a systems and curriculum one, not a new RL algorithm.
+
+\subsection{Related work}
+Classical model-based control; earlier RL locomotion such as ANYmal teacher--student policies; curriculum learning;
+GPU-parallel simulation (Isaac Gym). TODO: add citations.
+
+\subsection{Massively parallel PPO}
+TODO: thousands of environments, how batch size and rollout length change in that regime, timeout handling in bootstrapping
+(check numbers in the paper).
+
+\subsection{Terrain curriculum}
+Terrains at several difficulty levels (slopes, stairs, rough ground, discrete obstacles). A robot moves up a level when it walks
+far enough, down when it falls short of a fraction of its commanded distance, and is resampled once it solves the top level.
+
+\subsection{Rewards and training details}
+Velocity tracking plus penalties on torque, joint acceleration, collisions and action rate; domain randomization.
+
+\subsection{Sim-to-real}
+Transfer to ANYmal C. TODO.
+
+\section{Proposed improvement: safety-gated promotion}
+\paragraph{Gap and hypothesis.} Distance-only promotion can reward reckless gaits (scrambling up stairs on the knees, riding joint limits).
+Gating promotion on safety should give safer policies at every difficulty level.
+
+\paragraph{Safety measures (per episode).} Fall (base-height or tilt termination); joint-limit steps (any joint position or velocity
+outside its soft limit); undesired-contact steps (force $>1$\,N on any non-ankle body). Counts are divided by episode length to give fractions
+$\mathrm{jl}$ and $\mathrm{con}$ (see \texttt{terrain\_spec.md}, section 7; implementation in \texttt{safety\_counters.py}).
+
+\paragraph{Variants.} Let $d$ be the distance walked and $L$ the tile size.
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}\toprule
+Variant & Promotion rule & Purpose \\ \midrule
+B0 & $d > L/2$ & baseline \\
+B1 & as B0, larger safety penalties in the reward & separates curriculum from reward shaping \\
+S1 & $d > L/2$, no fall, $\mathrm{jl}\le\tau_j$, $\mathrm{con}\le\tau_c$ & hard gate \\
+S2 & $\alpha\,\min(1,\tfrac{d}{L/2}) + (1-\alpha)\,s \ge \theta$ & soft score \\
+S3 & S1 with $\tau$ shrinking linearly with level & adaptive gate \\ \bottomrule
+\end{tabular}\end{center}
+For S2, $s = 0$ after a fall and otherwise $1-\mathrm{clip}\big(\tfrac12\tfrac{\mathrm{jl}}{\tau_j}+\tfrac12\tfrac{\mathrm{con}}{\tau_c},0,1\big)$.
+Demotion is unchanged in all variants. Chosen values: TODO ($\tau_j,\tau_c,\alpha,\theta$, S3 tightening, B1 weights) with justification from B0 logs.
+
+\section{Experimental setup}
+Unitree G1 (29-dof) in Isaac Lab; B0-v1 environment with height scan; 15000 iterations, 4096 environments, TODO seeds per variant.
+Terrains: flat, ascending stairs, ramps, 10 levels. Evaluation: TODO (see \texttt{terrain\_spec.md}). Report mean and 95\% $t$-interval across training seeds.
+
+\section{Results}
+% TODO fill from outputs/report after RUNBOOK step 4
+\begin{figure}[h]\centering
+\includegraphics[width=.48\linewidth]{stairs_level_vs_iter.png}\hfill
+\includegraphics[width=.48\linewidth]{jl_per_m_vs_level.png}
+\caption{Left: terrain level during training. Right: joint-limit steps per metre vs.\ level. TODO}
+\end{figure}
+\begin{figure}[h]\centering
+\includegraphics[width=.5\linewidth]{pareto.png}
+\caption{Capability vs.\ safety across variants. TODO}
+\end{figure}
+
+\section{Limitations}
+One robot, one simulator, quick sweep proxy rather than full evaluation grid (TODO update), thresholds chosen on B0 logs.
+
+\end{document}
