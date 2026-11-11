@@ -545,6 +545,60 @@ class RewardsV1Cfg(RewardsCfg):
     )
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Variants. Each changes ONLY its own piece relative to B0-v1; check with scripts/compare_env_yaml.py.
+# The thresholds below are first guesses (to be justified/tuned by the team, see README "Variants").
+# ---------------------------------------------------------------------------------------------------------------
+@configclass
+class RewardsB1Cfg(RewardsV1Cfg):
+    """B1: B0-v1 with larger safety penalties in the reward (distance-only promotion unchanged)."""
+
+    def __post_init__(self):
+        self.dof_pos_limits.weight = -20.0  # B0: -5   (joint position limits)
+        self.undesired_contacts.weight = -4.0  # B0: -1   (non-ankle contacts)
+
+
+@configclass
+class CurriculumS1Cfg(CurriculumV1Cfg):
+    """S1: hard gate (far AND no fall AND joint-limit / contact step fractions below threshold)."""
+
+    terrain_levels = CurrTerm(func=mdp.terrain_levels_safety_gated, params={"mode": "S1"})
+
+
+@configclass
+class CurriculumS2Cfg(CurriculumV1Cfg):
+    """S2: soft score = alpha * distance + (1 - alpha) * safety, promote above a score threshold."""
+
+    terrain_levels = CurrTerm(func=mdp.terrain_levels_safety_gated, params={"mode": "S2"})
+
+
+@configclass
+class CurriculumS3Cfg(CurriculumV1Cfg):
+    """S3: S1 whose thresholds tighten linearly with terrain level (down to 40 % at the top row)."""
+
+    terrain_levels = CurrTerm(func=mdp.terrain_levels_safety_gated, params={"mode": "S3", "tighten": 0.6})
+
+
+@configclass
+class RobotEnvB1Cfg(RobotEnvV1Cfg):
+    rewards: RewardsB1Cfg = RewardsB1Cfg()
+
+
+@configclass
+class RobotEnvS1Cfg(RobotEnvV1Cfg):
+    curriculum: CurriculumS1Cfg = CurriculumS1Cfg()
+
+
+@configclass
+class RobotEnvS2Cfg(RobotEnvV1Cfg):
+    curriculum: CurriculumS2Cfg = CurriculumS2Cfg()
+
+
+@configclass
+class RobotEnvS3Cfg(RobotEnvV1Cfg):
+    curriculum: CurriculumS3Cfg = CurriculumS3Cfg()
+
+
 @configclass
 class RobotEnvV1Cfg(RobotEnvCfg):
     """B0-v1 training environment (see the changes listed in the commits on infra/final-env)."""
