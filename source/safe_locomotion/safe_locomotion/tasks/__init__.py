@@ -34,3 +34,17 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{_G1}.rsl_rl_ppo_cfg:BaseV1PPORunnerCfg",
     },
 )
+
+# B1 / S1 / S2 / S3: B0-v1 plus exactly one change each (B1: reward weights; S*: the terrain_levels term).
+for _variant in ("B1", "S1", "S2", "S3"):
+    gym.register(
+        id=f"SafeLoco-G1-{_variant}-v1",
+        entry_point="isaaclab.envs:ManagerBasedRLEnv",
+        disable_env_checker=True,
+        kwargs={
+            "env_cfg_entry_point": f"{_G1}.velocity_env_cfg:RobotEnv{_variant}Cfg",
+            "play_env_cfg_entry_point": f"{_G1}.velocity_env_cfg:RobotPlayEnvV1Cfg",
+            "play_pinned_env_cfg_entry_point": f"{_G1}.velocity_env_cfg:RobotPlayPinnedEnvV1Cfg",
+            "rsl_rl_cfg_entry_point": f"{_G1}.rsl_rl_ppo_cfg:BaseV1PPORunnerCfg",
+        },
+    )
