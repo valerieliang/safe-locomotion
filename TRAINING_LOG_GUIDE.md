@@ -40,8 +40,37 @@
 ## Curriculum
 | Field | Meaning |
 |---|---|
-| `terrain_levels` | Avg terrain difficulty level (0 = flat / not advancing). |
+| `terrain_levels` | **v0 only.** Avg terrain difficulty level over all envs (0 = easiest row / not advancing). |
 | `lin_vel_cmd_levels` | Current speed-command range scale (0.1 = commands within ±0.1 m/s). Grows as the robot tracks well. |
+
+### v1: `Curriculum/terrain_levels/<key>`
+v1 (`SafeLoco-G1-B0-v1`) logs a dict instead of one number. `<type>` is `flat`, `stairs` or `ramp`.
+
+| Key | Meaning |
+|---|---|
+| `mean` | Avg terrain level over all envs. Same quantity as v0's `terrain_levels`. |
+| `<type>/level_mean` | Avg level of the envs currently on that terrain type. |
+| `<type>/level_max` | Highest level any env of that type has reached right now. |
+| `<type>/frac_promoted` | Among envs of that type reset this step: fraction moved up a level (walked > half the tile). |
+| `<type>/frac_demoted` | Same, fraction moved down (walked < half the commanded distance). |
+| `<type>/ep_joint_pos_limit_steps` | Avg steps per finished episode with a joint at its position limit. |
+| `<type>/ep_joint_vel_limit_steps` | Avg steps per finished episode with a joint at its velocity limit. |
+| `<type>/ep_contact_steps` | Avg steps per finished episode with a non-foot body touching the ground. |
+| `<type>/ep_fell` | Fraction of finished episodes that ended in a fall (`base_height` or `bad_orientation`). |
+| `<type>/ep_distance` | Avg distance (m) from spawn at the end of the episode. |
+
+- The `frac_*` and `ep_*` keys only appear on iterations where an env of that type was reset, so they can be missing from some printouts.
+- Healthy curriculum: `stairs/level_mean` and `ramp/level_mean` keep rising, `frac_promoted` > `frac_demoted`, and `ep_fell` goes down while levels go up.
+- `Episode_Reward/safety_counters` is always 0. It's a logging hook (it keeps the `ep_*` counters above), not a reward.
+
+### What `scripts/log_run.py` records from these
+| runs.csv column | Source tag |
+|---|---|
+| `final_terrain_level`, `max_terrain_level` | `Curriculum/terrain_levels/mean` (v1), else `Curriculum/terrain_levels` (v0) |
+| `final_stairs_level`, `max_stairs_level` | `Curriculum/terrain_levels/stairs/level_mean` (empty for v0) |
+| `final_ramp_level`, `max_ramp_level` | `Curriculum/terrain_levels/ramp/level_mean` (empty for v0) |
+
+"final" is the last logged value and "max" is the highest value over the run.
 
 ## Metrics
 | Field | Meaning |
