@@ -545,6 +545,15 @@ class RewardsV1Cfg(RewardsCfg):
     )
 
 
+@configclass
+class RobotEnvV1Cfg(RobotEnvCfg):
+    """B0-v1 training environment (see the changes listed in the commits on infra/final-env)."""
+
+    observations: ObservationsV1Cfg = ObservationsV1Cfg()
+    curriculum: CurriculumV1Cfg = CurriculumV1Cfg()
+    rewards: RewardsV1Cfg = RewardsV1Cfg()
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Variants. Each changes ONLY its own piece relative to B0-v1; check with scripts/compare_env_yaml.py.
 # The thresholds below are first guesses (to be justified/tuned by the team, see README "Variants").
@@ -597,15 +606,6 @@ class RobotEnvS2Cfg(RobotEnvV1Cfg):
 @configclass
 class RobotEnvS3Cfg(RobotEnvV1Cfg):
     curriculum: CurriculumS3Cfg = CurriculumS3Cfg()
-
-
-@configclass
-class RobotEnvV1Cfg(RobotEnvCfg):
-    """B0-v1 training environment (see the changes listed in the commits on infra/final-env)."""
-
-    observations: ObservationsV1Cfg = ObservationsV1Cfg()
-    curriculum: CurriculumV1Cfg = CurriculumV1Cfg()
-    rewards: RewardsV1Cfg = RewardsV1Cfg()
 
 
 @configclass
