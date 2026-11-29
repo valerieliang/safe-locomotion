@@ -588,7 +588,9 @@ class CurriculumS2Cfg(CurriculumV1Cfg):
 
     terrain_levels = CurrTerm(
         func=mdp.terrain_levels_safety_gated,
-        params={"mode": "S2", **SAFETY_GATE_THRESHOLDS, "alpha": 0.5, "promote_score": 0.85},
+        # promote_score 0.75: at full distance safety must be >= 0.5, i.e. jl <= 5 % with no contacts -- the same
+        # strictness as S1's joint-limit gate, so S1 vs S2 isolates hard gate vs soft score. (0.85 needed jl <= ~3 %.)
+        params={"mode": "S2", **SAFETY_GATE_THRESHOLDS, "alpha": 0.5, "promote_score": 0.75},
     )
 
 
