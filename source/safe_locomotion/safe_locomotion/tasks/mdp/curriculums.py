@@ -192,8 +192,9 @@ def terrain_levels_safety_gated(
         S2  soft score:  safety = 0 if fell else 1 - clip(0.5 * jl / max_joint_limit_frac + 0.5 * con / max_contact_frac, 0, 1)
                          dist   = clip(distance / (terrain_size / 2), 0, 1)
                          promote iff alpha * dist + (1 - alpha) * safety >= promote_score
-                         (the defaults let a perfectly safe robot be promoted at 70 % of the B0 distance, and an
-                         unsafe one never: with safety 0 the maximum score is alpha = 0.5 < 0.85)
+                         (with alpha 0.5, a perfectly safe robot is promoted at (2 * promote_score - 1) of the B0
+                         distance: 70 % for 0.85, 50 % for 0.75 (the S2 config). An unsafe one never: with safety 0
+                         the maximum score is alpha = 0.5 < promote_score)
         S3  adaptive:    S1 with both thresholds shrunk linearly with the robot's current level:
                          thr(level) = thr * (1 - tighten * level / (num_rows - 1)); ``tighten`` in [0, 1)
                          tighten = 0 is exactly S1.
