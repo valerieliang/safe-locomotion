@@ -558,34 +558,47 @@ class RobotEnvV1Cfg(RobotEnvCfg):
 # Variants. Each changes ONLY its own piece relative to B0-v1; check with scripts/compare_env_yaml.py.
 # The thresholds below are first guesses (to be justified/tuned by the team, see README "Variants").
 # ---------------------------------------------------------------------------------------------------------------
+# Safety-gate thresholds shared by S1/S2/S3, as fractions of the episode's steps. Written out explicitly (not left as
+# function defaults) so every run's params/env.yaml records them.
+#   joint limits 5 %  (50 / 1000 steps): B0-v1 averaged ~40-58 steps/episode on stairs during training, so the gate
+#                                        blocks a real share of B0's promotions.
+#   contacts   0.5 %  (5 / 1000 steps):  B0-v1 averaged ~1-2 steps/episode; at 5 % the contact gate would never bite.
+SAFETY_GATE_THRESHOLDS = {"max_joint_limit_frac": 0.05, "max_contact_frac": 0.005}
+
+
 @configclass
 class RewardsB1Cfg(RewardsV1Cfg):
     """B1: B0-v1 with larger safety penalties in the reward (distance-only promotion unchanged)."""
 
     def __post_init__(self):
-        self.dof_pos_limits.weight = -20.0  # B0: -5   (joint position limits)
-        self.undesired_contacts.weight = -4.0  # B0: -1   (non-ankle contacts)
+        self.dof_pos_limits.weight = -50.0  # B0: -5   (joint position limits), x10
+        self.undesired_contacts.weight = -10.0  # B0: -1   (non-ankle contacts), x10
 
 
 @configclass
 class CurriculumS1Cfg(CurriculumV1Cfg):
     """S1: hard gate (far AND no fall AND joint-limit / contact step fractions below threshold)."""
 
-    terrain_levels = CurrTerm(func=mdp.terrain_levels_safety_gated, params={"mode": "S1"})
+    terrain_levels = CurrTerm(func=mdp.terrain_levels_safety_gated, params={"mode": "S1", **SAFETY_GATE_THRESHOLDS})
 
 
 @configclass
 class CurriculumS2Cfg(CurriculumV1Cfg):
     """S2: soft score = alpha * distance + (1 - alpha) * safety, promote above a score threshold."""
 
-    terrain_levels = CurrTerm(func=mdp.terrain_levels_safety_gated, params={"mode": "S2"})
+    terrain_levels = CurrTerm(
+        func=mdp.terrain_levels_safety_gated,
+        params={"mode": "S2", **SAFETY_GATE_THRESHOLDS, "alpha": 0.5, "promote_score": 0.85},
+    )
 
 
 @configclass
 class CurriculumS3Cfg(CurriculumV1Cfg):
     """S3: S1 whose thresholds tighten linearly with terrain level (down to 40 % at the top row)."""
 
-    terrain_levels = CurrTerm(func=mdp.terrain_levels_safety_gated, params={"mode": "S3", "tighten": 0.6})
+    terrain_levels = CurrTerm(
+        func=mdp.terrain_levels_safety_gated, params={"mode": "S3", **SAFETY_GATE_THRESHOLDS, "tighten": 0.6}
+    )
 
 
 @configclass
