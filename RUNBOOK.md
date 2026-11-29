@@ -28,7 +28,7 @@ Expected differences: B1 = `rewards.dof_pos_limits.weight`, `rewards.undesired_c
 
 ## 2. Decide the thresholds (Curriculum owner, before the real runs)
 
-The numbers in `velocity_env_cfg.py` (S1/S3 5 % joint-limit and 5 % contact step fractions, S2 score 0.85, S3 tighten 0.6, B1 weights -20/-4) are guesses. Using the most recent full B0-v1 run's TensorBoard:
+The numbers in `velocity_env_cfg.py` (S1/S2/S3 5 % joint-limit and 0.5 % contact step fractions in `SAFETY_GATE_THRESHOLDS`, S2 score 0.85, S3 tighten 0.6, B1 weights -50/-10, i.e. x10) are guesses. Using the most recent full B0-v1 run's TensorBoard:
 
 1. Look at `Curriculum/terrain_levels/stairs/ep_joint_pos_limit_steps`, `ep_joint_vel_limit_steps`, `ep_contact_steps` (mean steps per 1000-step episode at reset).
 2. Pick thresholds so S1 would have blocked roughly a third to a half of B0's promotions. In S1's first 1000 iterations `Curriculum/terrain_levels/frac_blocked` / `frac_far` should be about 0.3-0.5; near 1.0 means the gate stalls the curriculum (loosen it), near 0 means it does nothing (tighten it).
