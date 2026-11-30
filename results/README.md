@@ -1,6 +1,7 @@
 # Results: safety-gated terrain curriculum (G1, Isaac Lab)
 
-Status (2026-11-30): **B0, B1, S2 complete (seed 0). S1 trained on a teammate's machine, files not yet added here. S3 not run.**
+Status (2026-11-30): **all five variants complete (B0, B1, S1, S2, S3; seed 0 each).** Every variant's saved config was
+checked against B0 with `scripts/compare_env_yaml.py`: each differs only in its intended settings.
 Every number below comes from the files in this folder; rebuild with the command in [Reproducing](#reproducing).
 
 ## 1. Question
@@ -36,7 +37,7 @@ Each variant changes exactly one piece of B0 (checked with `scripts/compare_env_
 | **B1** | larger safety penalties in the reward (promotion = B0) | `dof_pos_limits` -5 -> -50, `undesired_contacts` -1 -> -10 (x10) |
 | **S1** | hard gate: promote iff far AND no fall AND jl <= 5 % AND contact <= 0.5 % of episode steps | `max_joint_limit_frac` 0.05, `max_contact_frac` 0.005 |
 | **S2** | soft score: promote iff `0.5*dist + 0.5*safety >= 0.75`, dist = distance / 4 m (clipped to 1), safety = 0 if fell else `1 - clip(0.5*jl/5% + 0.5*con/0.5%)` | thresholds as S1, `alpha` 0.5, `promote_score` 0.75 |
-| S3 | S1 with thresholds tightening with level (not run) | `tighten` 0.6 |
+| **S3** | S1 with both thresholds tightening linearly with the robot's level: `thr * (1 - 0.6 * level / 9)`, i.e. 5 % / 0.5 % at row 0 down to 2 % / 0.2 % at row 9 | base thresholds as S1, `tighten` 0.6 |
 
 Demotion is identical to B0 in every variant. jl = fraction of steps with a joint position/velocity limit exceeded;
 con = fraction of steps with non-ankle contact > 1 N.
@@ -48,7 +49,8 @@ con = fraction of steps with non-ankle contact > 1 N.
 | B0 | `safeloco_g1_b0_v1/2026-11-09_20-12-13_b0v1_seed0` | 94e8ba3 | 12.6 h | |
 | B1 | `safeloco_g1_b1_v1/2026-11-28_01-48-36_b1_seed0` | 25533a3 (+ uncommitted x10 weights, confirmed in its env.yaml) | 12.3 h | |
 | S2 | `safeloco_g1_s2_v1/2026-11-28_19-09-14_s2_seed0` + `.../2026-11-29_02-13-22_s2_seed0_resume` | 6b6c4ae | ~5.2 h + 8.4 h | crashed at ~iter 5,300, resumed from `model_5300.pt` with curriculum state restored; curves stitched |
-| S1 | teammate's machine | | | to add |
+| S1 | `safeloco_g1_s1_v1/2026-11-28_21-01-39_s1_seed0` | 1bc72e7 (clean) | 16.0 h | trained on a teammate's machine (different GPU, hence longer wall time); only the robot USD path differs in env.yaml (same model file, different location) |
+| S3 | `safeloco_g1_s3_v1/2026-11-30_01-52-22_s3_seed0` | f41ceca (clean) | 12.6 h | |
 
 Full record: [runs/runs.csv](../runs/runs.csv). Checkpoints are not in git.
 
@@ -65,10 +67,14 @@ per-metre rates).
 |---|---|---|---|---|---|
 | B0 | stairs | 7.44 | 2.51 | 0.195 | 0.000 |
 | B1 | stairs | 5.38 | 0.49 | 0.019 | 0.008 |
+| S1 | stairs | 7.49 | 6.88 | 0.279 | 0.008 |
 | S2 | stairs | 7.19 | 6.73 | 0.309 | 0.036 |
+| S3 | stairs | 7.07 | 12.13 | 0.321 | 0.096 |
 | B0 | ramp | 7.51 | 4.82 | 0.010 | 0.006 |
 | B1 | ramp | 6.22 | 0.77 | 0.005 | 0.004 |
+| S1 | ramp | 7.67 | 8.79 | 0.010 | 0.018 |
 | S2 | ramp | 7.66 | 7.03 | 0.016 | 0.042 |
+| S3 | ramp | 7.57 | 12.40 | 0.014 | 0.052 |
 
 Per-row values: [tables/summary_by_row.csv](tables/summary_by_row.csv); raw sweeps: [sweeps/](sweeps/).
 
@@ -78,7 +84,9 @@ Per-row values: [tables/summary_by_row.csv](tables/summary_by_row.csv); raw swee
 |---|---|---|---|---|---|---|
 | B0 | 4.78 | 4.56 | 5.45 | 39.9 | 1.55 | - |
 | B1 | 2.91 | 3.81 | 5.30 | 7.4 | 0.21 | - |
+| S1 | 3.13 | 4.42 | 5.44 | 45.6 | 1.09 | 0.57 / 0.18 |
 | S2 | 3.53 | 5.18 | 5.91 | 43.6 | 1.30 | 0.56 / 0.20 |
+| S3 | 2.45 | 4.17 | 5.47 | 41.6 | 1.11 | 0.59 / 0.22 |
 
 Training-time safety counts are measured at each robot's own terrain level, so variants at different levels are not
 directly comparable; the sweep (5.1) compares all variants on the same rows.
@@ -101,7 +109,7 @@ Safety and capability per terrain row (final checkpoint):
 ![fall rate](plots/fall_rate_vs_level.png)
 ![contact steps per metre](plots/contact_per_m_vs_level.png)
 
-Safety counts over training, and how often the S2 gate refused a promotion:
+Safety counts over training, and how often each gate (S1-S3) refused a promotion:
 
 ![joint-limit steps during training](plots/train_joint_limit_steps.png)
 ![gate](plots/train_gate_blocked.png)
@@ -113,20 +121,33 @@ Also in `plots/`: flat terrain level, contact steps, fall rate, episode length a
 - **B1 vs B0:** ~5x fewer joint-limit steps per metre on stairs (0.49 vs 2.51) and ~6x on ramps; ~10x fewer contact
   steps on stairs. Distance is lower (stairs 5.4 vs 7.4 m), mostly on stairs rows 6-9 (0.9-3.1 m vs 3.5-7.0 m).
   B1 reached stairs level 2.9 vs 4.8 by the end of training and started climbing ~1k iterations later.
-- **S2 vs B0:** similar distance (stairs 7.2 vs 7.4 m, ramp 7.7 vs 7.5 m) but more joint-limit steps per metre
-  (stairs 6.7 vs 2.5, ramp 7.0 vs 4.8) and a higher fall rate (3.6 % vs 0 % on stairs), concentrated on the hardest rows
-  (stairs row 9 survival 72 %, ramp row 9 84 %). S2 ended lower than B0 on stairs (3.5 vs 4.8) and higher on ramp (5.2 vs 4.6).
-- **The S2 gate was active:** in the second half of training ~56 % of resetting robots were far enough for B0's rule and
-  ~20 % were refused by the gate (about 36-40 % of would-be promotions blocked).
-- **Velocity tracking and survival during training** were similar for all three (tracking reward 0.83-0.85, episode length ~997/1000).
+- **S1, S2, S3 vs B0:** all three gated variants walk about as far as B0 (stairs 7.1-7.5 vs 7.4 m, ramp 7.6-7.7 vs
+  7.5 m; further than B0 on ramp rows 7-9) but use **more** joint-limit steps per metre, not fewer: stairs 6.9 / 6.7 / 12.1
+  vs 2.5, ramp 8.8 / 7.0 / 12.4 vs 4.8. This holds on easy rows too (stairs row 0: 10.8 / 9.3 / 11.3 joint-limit steps vs
+  4.7 for B0). Contact steps per metre on stairs are also higher (0.28-0.32 vs 0.20).
+- **S3, the strictest gate, has the worst safety numbers:** 12.1 joint-limit steps per metre on stairs, fall rate 9.6 %
+  on stairs (stairs row 9 survival 44 %, row 8 72 %).
+- **Falls:** S1 0.8 % (stairs) / 1.8 % (ramp), S2 3.6 % / 4.2 %, S3 9.6 % / 5.2 %, vs B0 0 % / 0.6 %. Most are on the
+  hardest rows, plus the ramp row 0 effect in section 6.
+- **Terrain level reached (stairs):** B0 4.8 > S2 3.5 > S1 3.1 > B1 2.9 > S3 2.5. On ramp, S2 (5.2) is above B0 (4.6).
+- **The gates were active in all three:** from ~4k iterations on, 56-59 % of resetting robots were far enough for B0's
+  rule and 18-22 % were refused by the gate, i.e. roughly a third of would-be promotions blocked (S1 ~31 %, S2 ~36 %,
+  S3 ~37 %).
+- **Velocity tracking and survival during training** were similar for all five (tracking reward 0.83-0.85, episode
+  length ~997/1000).
 
 ## 6. Caveats
 
 - **One training seed per variant.** No confidence intervals; differences may include seed-to-seed variation.
 - **S2 was resumed after a crash** at iteration 5,300 (policy, optimiser and curriculum state restored). The curves are
   continuous across the resume, but it is not an uninterrupted run.
-- **S2 ramp row 0 shows 80 % survival** on the easiest row, unlike every other variant and every neighbouring row.
-  Not yet investigated (check with a video or `row_sweep.py --types ramp --rows 0`).
+- **Ramp row 0 (the easiest ramp) shows falls for every gated variant and no other:** survival S1 92 %, S2 80 %,
+  S3 58 %, vs 100 % for B0 and B1 and 100 % on ramp rows 1-6 for all variants. It is systematic, not a one-off, and not yet
+  explained. Check before presenting it: record a video of S3 on that row
+  (`play.py --task SafeLoco-G1-S3-v1 --checkpoint <model_14999.pt> --terrain_type ramp --terrain_row 0 --video`)
+  and/or rerun `row_sweep.py --types ramp --rows 0`.
+- **S1 was trained on a different machine/GPU.** Same code commit and settings, but simulation results are not
+  bit-identical across GPUs.
 - The sweep is a proxy (constant 0.5 m/s, training terrain, fallen robots included), not the full held-out evaluation.
 - B1 was logged as "dirty" because its weights were not yet committed; its saved `env.yaml` confirms the weights used.
 
@@ -140,9 +161,10 @@ uv run --no-project --with pandas --with scipy --with matplotlib --with tensorbo
 Inputs: run folders listed in [runs.txt](runs.txt) (TensorBoard event files) and [sweeps/](sweeps/)`<Variant>_s<seed>.csv`.
 Outputs: `curves/` (training curves as CSV, one row per iteration), `plots/`, `tables/`.
 
-**To add S1:** copy the teammate's run folder to `logs/rsl_rl/safeloco_g1_s1_v1/` (at least the `events.out.tfevents.*`
-file and `params/`), copy their sweep to `results/sweeps/S1_s0.csv`, uncomment the S1 line in `runs.txt`, rerun the
-command above, then update sections 4-6.
+**To add a run** (e.g. another seed): copy its run folder to `logs/rsl_rl/<experiment>/` (at least the
+`events.out.tfevents.*` file and `params/`), copy its sweep to `results/sweeps/<Variant>_s<seed>.csv`, add a line to
+`runs.txt`, rerun the command above, then update sections 4-6. With 2+ seeds per variant the tables and plots get 95 %
+confidence intervals automatically.
 
 ## 8. Use of AI tools
 
