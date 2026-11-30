@@ -3,13 +3,13 @@
 For every (terrain type, row) pin N robots there (spread over the type's columns), command a constant forward
 velocity, switch off pushes and the curriculum, run ONE 20 s episode per robot, and report per cell:
 success rate (did not fall), mean distance walked from spawn, and the mean safety counters
-(scripts use mdp.safety_counters: terrain_spec.md section 7 definitions).
+(scripts use mdp.safety_counters: 11_terrain_spec.md section 7 definitions).
 
 This is NOT the official evaluation harness: friction/mass randomization from training startup events is still on,
 the terrain is the training terrain (not the eval-seed terrain), and spawn pose follows the training reset event.
 
 Usage (from the repo root):
-    python scripts/row_sweep.py --task SafeLoco-G1-B0-v1 --headless --checkpoint logs/rsl_rl/safeloco_g1_b0_v1/<run>/model_1000.pt
+    python scripts/row_sweep.py --task SafeLoco-G1-Baseline-v1 --headless --checkpoint logs/rsl_rl/safeloco_g1_baseline_v1/<run>/model_1000.pt
     python scripts/row_sweep.py ... --num_robots 50 --types stairs ramp --rows 0 3 6 9 --csv outputs/sweep.csv
 """
 
@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "rsl_rl"))
 import cli_args  # isort: skip
 
 parser = argparse.ArgumentParser(description="Sweep a checkpoint over terrain type x row.")
-parser.add_argument("--task", type=str, default="SafeLoco-G1-B0-v1", help="Task name (needs a pinned play config).")
+parser.add_argument("--task", type=str, default="SafeLoco-G1-Baseline-v1", help="Task name (needs a pinned play config).")
 parser.add_argument("--num_robots", type=int, default=50, help="Robots per (type, row) cell.")
 parser.add_argument("--forward_speed", type=float, default=0.5, help="Constant forward command (m/s).")
 parser.add_argument("--types", nargs="+", default=["flat", "stairs", "ramp"], choices=["flat", "stairs", "ramp"])

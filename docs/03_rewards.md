@@ -63,8 +63,8 @@ Notes:
 `SafetyCounters` (`tasks/mdp/safety_counters.py`) is registered as a reward term only because reward
 terms run every step and get reset with the episode. That gives a simple per-step hook to count, per
 episode: joint position limit steps, joint velocity limit steps, undesired-contact steps, fell, distance
-and path length (definitions follow [terrain_spec.md](../terrain_spec.md) section 7). The curriculum reads
-these counters at episode end; that is how `ep_*` tags are logged, and how S1/S2 will read safety
+and path length (definitions follow [terrain_spec.md](11_terrain_spec.md) section 7). The curriculum reads
+these counters at episode end; that is how `ep_*` tags are logged, and how HardGate/SoftScore will read safety
 (`get_safety_counters(env)`).
 
 - It returns zeros, so the total reward is unchanged. It only reads simulator state and draws no random
@@ -72,7 +72,7 @@ these counters at episode end; that is how `ep_*` tags are logged, and how S1/S2
 - Its weight is 1.0 instead of 0 because Isaac Lab skips terms whose weight is exactly 0, and then the
   counters would never run.
 - A 2-iteration run with and without the logging terms gave bit-identical losses, rewards and episode
-  lengths (see the top-level README).
+  lengths (see 00_setup.md).
 
 ## Comparison with the paper
 
@@ -94,8 +94,8 @@ Rudin et al. use nine terms (Table 2), each multiplied by dt:
 `flat_orientation_l2`, `base_height`, `feet_slide`, `safety_counters`. (The paper also ends the episode on
 base contact; we do not.)
 
-**What this means for the experiment.** Our B0 already contains several safety-related penalties: joint
+**What this means for the experiment.** Our Baseline already contains several safety-related penalties: joint
 limits (-5), undesired contacts (-1), orientation (-5), base height (-10) and falling (-200). The paper's
-reward has almost none of these. So B0 is likely already fairly safe, and the B0 vs S1 gap may be
-smaller than it would be with Rudin's nine terms. Keep this in mind when interpreting S1 and when sizing
-B1's extra penalties.
+reward has almost none of these. So Baseline is likely already fairly safe, and the Baseline vs HardGate gap may be
+smaller than it would be with Rudin's nine terms. Keep this in mind when interpreting HardGate and when sizing
+RewardPenalty's extra penalties.

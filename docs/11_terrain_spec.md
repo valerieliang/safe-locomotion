@@ -3,7 +3,7 @@
 ## Robot
 
 - Unitree G1 (29-dof), trained and evaluated in Isaac Lab using the velocity task from unitree_rl_lab. The policy is blind (no height scan), like the original paper.
-- The default G1 velocity task generates flat terrain only. A terrain curriculum term exists but there is nothing to climb. Stairs and slope sub-terrains must be added to the training terrain generator for B0 and every variant.
+- The default G1 velocity task generates flat terrain only. A terrain curriculum term exists but there is nothing to climb. Stairs and slope sub-terrains must be added to the training terrain generator for Baseline and every variant.
 - Eval uses the same robot model and the same velocity task config as training. Only the terrain, friction, commands and termination rule are overridden by this spec.
 - The training terrain curriculum is disabled at eval.
 
@@ -28,9 +28,9 @@ Sources for these values: section 11 (R1, R3, R4, R5).
 | Ramp: slope (deg) | 2.9 | 4.8 | 10 | 15 | 20 | 25 | 30 |
 
 - Stairs heights are scaled for the G1: the task's foot clearance reward targets 0.10 m and the policy is blind. L5 and L6 are deliberately very hard so the top cells are not solved by every variant, which would hide differences between curricula. Expect low success there; that is intended.
-- Ramp levels run from gentle to severe. L0 is a 1:20 slope (2.9 deg) and L1 is a 1:12 slope (4.8 deg), the maximum slope allowed for ADA-compliant wheelchair ramps. L2 to L6 (10 to 30 deg) go far beyond any accessibility standard, up to a severe slope for a legged robot. 30 deg is a first guess at the ceiling and is recalibrated after the first B0 evaluation.
+- Ramp levels run from gentle to severe. L0 is a 1:20 slope (2.9 deg) and L1 is a 1:12 slope (4.8 deg), the maximum slope allowed for ADA-compliant wheelchair ramps. L2 to L6 (10 to 30 deg) go far beyond any accessibility standard, up to a severe slope for a legged robot. 30 deg is a first guess at the ceiling and is recalibrated after the first Baseline evaluation.
 - Friction limit on ramps: a foot cannot hold on a slope where tan(slope) is greater than mu. Ramp cells where tan(slope) is greater than the friction value (mu 0.2 at 15 deg and above, mu 0.4 at 25 deg and above) are physically very hard for any policy. They are still run, but flagged friction-limited and kept out of variant comparisons in the main results.
-- Recalibration: stairs and ramp levels are still estimates for a blind G1. Recalibrate them after the first B0 evaluation, based on the success rates seen at each level. The 30 deg ramp in particular may be too steep for the G1's small feet.
+- Recalibration: stairs and ramp levels are still estimates for a blind G1. Recalibrate them after the first Baseline evaluation, based on the success rates seen at each level. The 30 deg ramp in particular may be too steep for the G1's small feet.
 
 - Stairs: step width 0.30 m at every level.
 - Patch size: 8 m x 8 m. Robots spawn 0.5 m inside the patch edge, facing the direction of travel.
@@ -105,7 +105,7 @@ The eval harness writes one row per episode with exactly these fields. B's safet
 
 | Field | Type | Definition |
 |-------|------|------------|
-| variant | string | B0, B1, S1, S2 or S3 |
+| variant | string | Baseline, RewardPenalty, HardGate, SoftScore or Adaptive |
 | train_seed | int | Training seed of the checkpoint |
 | terrain | string | flat, stairs or ramp |
 | level | int | 0 to 6 for stairs and ramp, 0 for flat |
@@ -158,13 +158,13 @@ Each terrain feature in this spec is listed below with the reason for it and the
 | Robot and simulator | Unitree G1 (29-dof), Isaac Lab | unitree_rl_lab provides a G1 velocity task on Isaac Lab, which is the maintained path since the original Isaac Gym is deprecated. | R2, R3 |
 | Terrain families | Flat, stairs, ramp (T1 to T3) | The original curriculum uses five procedurally generated terrain types: flat, sloped, randomly rough, discrete obstacles and stairs. We keep the three that are controlled by one difficulty value. Rough and obstacle terrain are left out to keep the grid small (our choice). Isaac Lab provides flat, pyramid stairs and pyramid slope sub-terrains. | R1 Sec 3.1; R4 |
 | Held-out terrain | Separate eval seed, curriculum off | The project plan requires a fixed held-out set separate from training. | R6 (proposal, Experiments and evaluation; timeline, C Oct 27-30) |
-| Stairs as the main stress terrain | Stairs get 7 levels and the B0 vs S1 videos | The project hypothesis is that distance-only promotion rewards reckless gaits, with the proposal's own example being scrambling up stairs on the knees or hitting joint limits. The plan also asks for side-by-side B0 vs S1 stair videos. Stairs are therefore where the safety gate should show its effect. | R6 (proposal, Proposed improvement and Key plots) |
+| Stairs as the main stress terrain | Stairs get 7 levels and the Baseline vs HardGate videos | The project hypothesis is that distance-only promotion rewards reckless gaits, with the proposal's own example being scrambling up stairs on the knees or hitting joint limits. The plan also asks for side-by-side Baseline vs HardGate stair videos. Stairs are therefore where the safety gate should show its effect. | R6 (proposal, Proposed improvement and Key plots) |
 | Stairs direction | Ascending only | In the original, descending stairs and slopes are learned earlier, while climbing stairs needs more training iterations, so ascending is the direction that separates policies. Descending can be added later. | R1 Sec 3.1 |
 | Stairs step width | 0.30 m | The original stairs use 0.3 m step width. | R1 Fig 2 |
-| Stairs height range | 0.03 to 0.21 m, 7 levels | The original raises stair height from 5 cm to 20 cm. ANYmal succeeded nearly 100 percent up to 0.2 m, which the authors describe as close to its kinematic limits. The G1 policy is blind and its foot clearance reward targets 0.10 m, so heights are scaled down. Exact values are our choice and are recalibrated after the first B0 evaluation. | R1 Sec 3.1, 4.2; R3 |
+| Stairs height range | 0.03 to 0.21 m, 7 levels | The original raises stair height from 5 cm to 20 cm. ANYmal succeeded nearly 100 percent up to 0.2 m, which the authors describe as close to its kinematic limits. The G1 policy is blind and its foot clearance reward targets 0.10 m, so heights are scaled down. Exact values are our choice and are recalibrated after the first Baseline evaluation. | R1 Sec 3.1, 4.2; R3 |
 | Stairs top levels | L5 and L6 expected to be mostly unsolved | Avoids a ceiling effect at the top level, where every variant would score about the same. | Our choice |
 | Ramp gentle end | 1:20 (2.9 deg) and 1:12 (4.8 deg) | The ADA Standards treat accessible-route slopes steeper than 5 percent (1:20) as ramps (section 303.4), and set 1:12 as the maximum ramp running slope (section 405.2). | R5 |
-| Ramp severe end | Up to 30 deg | The original raises slope from 0 to 25 deg, and ANYmal could no longer climb above 25 deg. 30 deg is deliberately past that limit and is likely infeasible for the G1, so the top levels will probably show a floor effect. Recalibrate after B0. | R1 Sec 3.1, 4.2 |
+| Ramp severe end | Up to 30 deg | The original raises slope from 0 to 25 deg, and ANYmal could no longer climb above 25 deg. 30 deg is deliberately past that limit and is likely infeasible for the G1, so the top levels will probably show a floor effect. Recalibrate after Baseline. | R1 Sec 3.1, 4.2 |
 | Ramp middle levels | 10, 15, 20, 25 deg | Evenly spaced between the ADA maximum and the severe end. | Our choice |
 | Friction values | 0.2, 0.4, 0.6, 0.8, 1.0, 1.25 | The original randomizes ground friction in the range 0.5 to 1.25. The G1 task randomizes body friction in the range 0.3 to 1.0 against a ground coefficient of 1.0. The grid spans both ranges, with 0.2 below both and 1.25 above the G1 range. The plan asks for friction outside the training range in robustness tests. | R1 Sec 3.3; R3; R6 |
 | Friction-limited ramp cells | Flag cells where tan(slope) is greater than mu | Elementary statics: a foot at rest on an incline needs tan(slope) less than or equal to mu. Derived by C. | Our derivation |

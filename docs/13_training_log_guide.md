@@ -44,7 +44,7 @@
 | `lin_vel_cmd_levels` | Current speed-command range scale (0.1 = commands within ±0.1 m/s). Grows as the robot tracks well. |
 
 ### v1: `Curriculum/terrain_levels/<key>`
-v1 (`SafeLoco-G1-B0-v1`) logs a dict instead of one number. `<type>` is `flat`, `stairs` or `ramp`.
+v1 (`SafeLoco-G1-Baseline-v1`) logs a dict instead of one number. `<type>` is `flat`, `stairs` or `ramp`.
 
 | Key | Meaning |
 |---|---|

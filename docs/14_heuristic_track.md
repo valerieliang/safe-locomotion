@@ -19,7 +19,7 @@ Background for the decision:
 
 |                                                               | What it is                                                                              | Status                                                            |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| **Proposal A: safety-gated promotion** (S1/S2/S3, B1 control) | Promote a robot only if it walked far **and** safely                                    | **Implemented, trained, evaluated** (5 runs, 15k iterations each) |
+| **Proposal A: safety-gated promotion** (HardGate/SoftScore/Adaptive, RewardPenalty control) | Promote a robot only if it walked far **and** safely                                    | **Implemented, trained, evaluated** (5 runs, 15k iterations each) |
 | **Proposal B: adaptive terrain allocation** (LaTeX Section 5) | Re-assign parallel environments to terrain categories in proportion to unmet competence | **Not implemented, no results**                                   |
 
 The heuristic track needs *evidence* for the proposed improvement (10 pts). Only Proposal A has any. Pick one framing before the
@@ -88,14 +88,14 @@ undesired-contact step fraction `con`. Let `d` be distance walked, tile half-siz
 
 | Variant | Rule                                                                                                     | Purpose                                                   |
 | --------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| **B0**  | promote iff d > 4 m (Rudin)                                                                              | baseline                                                  |
-| **B1**  | B0's rule, reward weights x10 on `dof_pos_limits` (-5 -> -50) and `undesired_contacts` (-1 -> -10)       | control: separates "safer curriculum" from "safer reward" |
-| **S1**  | d > 4 m AND no fall AND jl <= 5 % AND con <= 0.5 %                                                       | hard gate                                                 |
-| **S2**  | 0.5 min(1, d/4) + 0.5 safety >= 0.75; safety = 0 after a fall, else 1 - clip(0.5 jl/5 % + 0.5 con/0.5 %) | soft score: trade distance for safety                     |
-| **S3**  | S1 with thresholds shrinking linearly with level, to 40 % at row 9 (5 %/0.5 % -> 2 %/0.2 %)              | stricter where terrain is harder                          |
+| **Baseline**  | promote iff d > 4 m (Rudin)                                                                              | baseline                                                  |
+| **RewardPenalty**  | Baseline's rule, reward weights x10 on `dof_pos_limits` (-5 -> -50) and `undesired_contacts` (-1 -> -10)       | control: separates "safer curriculum" from "safer reward" |
+| **HardGate**  | d > 4 m AND no fall AND jl <= 5 % AND con <= 0.5 %                                                       | hard gate                                                 |
+| **SoftScore**  | 0.5 min(1, d/4) + 0.5 safety >= 0.75; safety = 0 after a fall, else 1 - clip(0.5 jl/5 % + 0.5 con/0.5 %) | soft score: trade distance for safety                     |
+| **Adaptive**  | HardGate with thresholds shrinking linearly with level, to 40 % at row 9 (5 %/0.5 % -> 2 %/0.2 %)              | stricter where terrain is harder                          |
 
 Demotion is identical everywhere. Why it counts as non-trivial: it changes the training *data distribution* with a safety signal the
-reward does not directly see; B1 is the necessary control without which any safety gain could simply be reward shaping.
+reward does not directly see; RewardPenalty is the necessary control without which any safety gain could simply be reward shaping.
 
 **Hypothesis stated up front (so the result is a real test):** gating gives safer policies at each difficulty level at little cost in
 distance walked. *(This hypothesis was largely not supported, see section 5.)*
@@ -116,13 +116,13 @@ demands (1,1,1,3,4) M). That is a model argument, not an experiment.
 | 1-3   | Why it matters | Minutes-not-days training; GPU-resident pipeline                                                                                    |
 | 3-6   | The paper      | Batch = N x T trade-off (one slide with the 4096 x 24 sweet spot), terrain curriculum rule (one slide, the promote/demote equation) |
 | 6-7   | The gap        | Distance-only promotion; example: a robot "succeeds" while riding joint limits                                                      |
-| 7-9   | Our extension  | Variants table (section 3); stress that B1 is the control                                                                           |
+| 7-9   | Our extension  | Variants table (section 3); stress that RewardPenalty is the control                                                                           |
 | 9-10  | Setup          | G1 29-dof, Isaac Lab, 187-ray height scan, flat/stairs/ramp x 10 rows, 4096 x 24, 15k iterations, 1.47 B samples, ~12-16 h/run      |
 | 10-13 | Results        | Pareto plot (capability vs safety), table in section 5.2, terrain level over training, gate "refused" fraction                      |
 | 13-14 | Honest reading | What did and did not work; caveats                                                                                                  |
 | 14-15 | Next steps     | Seeds, held-out eval, ramp-row-0 mystery, adaptive allocation                                                                       |
 
-Demo-able assets: `play.py ... --video --terrain_type stairs --terrain_row 8` videos for B0 vs B1 vs S3 on the same row.
+Demo-able assets: `play.py ... --video --terrain_type stairs --terrain_row 8` videos for Baseline vs RewardPenalty vs Adaptive on the same row.
 
 ---
 
@@ -130,7 +130,7 @@ Demo-able assets: `play.py ... --video --terrain_type stairs --terrain_row 8` vi
 
 ### 5.1 Setup that makes the comparison credible
 
-- Identical environment, PPO settings, 15,000 iterations and seed 0 for all five; `compare_env_yaml.py` shows each variant differs from B0
+- Identical environment, PPO settings, 15,000 iterations and seed 0 for all five; `compare_env_yaml.py` shows each variant differs from Baseline
   only in its intended setting.
 - The safety counters are *logging only*: a 2-iteration run with and without them has bit-identical losses, rewards and episode lengths.
 - Always evaluate the **final checkpoint** (`model_14999.pt`); no checkpoint picking.
@@ -141,23 +141,23 @@ Demo-able assets: `play.py ... --video --terrain_type stairs --terrain_row 8` vi
 
 | Variant | Stairs dist (m) | jl steps/m | contact steps/m | fall  | Ramp dist (m) | jl steps/m | fall  |
 | --------- | ----------------- | ------------ | ----------------- | ------- | --------------- | ------------ | ------- |
-| B0      | 7.44            | 2.51       | 0.195           | 0.0 % | 7.51          | 4.82       | 0.6 % |
-| B1      | 5.38            | **0.49**   | **0.019**       | 0.8 % | 6.22          | **0.77**   | 0.4 % |
-| S1      | 7.49            | 6.88       | 0.279           | 0.8 % | 7.67          | 8.79       | 1.8 % |
-| S2      | 7.19            | 6.73       | 0.309           | 3.6 % | 7.66          | 7.03       | 4.2 % |
-| S3      | 7.07            | 12.13      | 0.321           | 9.6 % | 7.57          | 12.40      | 5.2 % |
+| Baseline      | 7.44            | 2.51       | 0.195           | 0.0 % | 7.51          | 4.82       | 0.6 % |
+| RewardPenalty      | 5.38            | **0.49**   | **0.019**       | 0.8 % | 6.22          | **0.77**   | 0.4 % |
+| HardGate      | 7.49            | 6.88       | 0.279           | 0.8 % | 7.67          | 8.79       | 1.8 % |
+| SoftScore      | 7.19            | 6.73       | 0.309           | 3.6 % | 7.66          | 7.03       | 4.2 % |
+| Adaptive      | 7.07            | 12.13      | 0.321           | 9.6 % | 7.57          | 12.40      | 5.2 % |
 
-Mean terrain level at end of training (stairs / ramp / flat): B0 4.78/4.56/5.45; B1 2.91/3.81/5.30; S1 3.13/4.42/5.44;
-S2 3.53/5.18/5.91; S3 2.45/4.17/5.47.
+Mean terrain level at end of training (stairs / ramp / flat): Baseline 4.78/4.56/5.45; RewardPenalty 2.91/3.81/5.30; HardGate 3.13/4.42/5.44;
+SoftScore 3.53/5.18/5.91; Adaptive 2.45/4.17/5.47.
 
 ### 5.3 How to read it (say this, not more)
 
-1. **Reward shaping beat curriculum gating on safety.** B1 cuts joint-limit use ~5-6x and contacts ~10x, but pays for it: ~28 % less
-   stairs distance and a lower final level (2.9 vs 4.8). So there *is* a safety-capability trade-off, and B1 sits at the safe end.
-2. **Gating did not make the policy safer.** S1-S3 walk as far as B0 but hit joint limits ~2-5x more per metre, also on easy rows, and
-   fall more (S3 worst: 9.6 % on stairs). The strictest gate gave the worst safety numbers, the opposite of the hypothesis.
+1. **Reward shaping beat curriculum gating on safety.** RewardPenalty cuts joint-limit use ~5-6x and contacts ~10x, but pays for it: ~28 % less
+   stairs distance and a lower final level (2.9 vs 4.8). So there *is* a safety-capability trade-off, and RewardPenalty sits at the safe end.
+2. **Gating did not make the policy safer.** HardGate/SoftScore/Adaptive walk as far as Baseline but hit joint limits ~2-5x more per metre, also on easy rows, and
+   fall more (Adaptive worst: 9.6 % on stairs). The strictest gate gave the worst safety numbers, the opposite of the hypothesis.
 3. **The gates were not dormant**, which rules out "the threshold never bit": 56-59 % of resetting robots were far enough, 18-22 % were
-   refused (about a third of B0's promotions). The gated curricula were slower (lower stairs level for S1/S3).
+   refused (about a third of Baseline's promotions). The gated curricula were slower (lower stairs level for HardGate/Adaptive).
 4. **Tracking and survival during training were indistinguishable** (tracking reward 0.83-0.85, episode length ~997/1000), so the
    differences are in *how* the policy moves, not in whether it works.
 
@@ -165,29 +165,29 @@ S2 3.53/5.18/5.91; S3 2.45/4.17/5.47.
 
 - The gate only changes which terrain a robot is sent to. The reward and thus the gradient never penalise joint-limit use more,
   so the policy has no direct reason to change its gait.
-- B0's reward already penalises joint limits (-5), contacts (-1), orientation and falling (-200), so the baseline is already fairly safe and
+- Baseline's reward already penalises joint limits (-5), contacts (-1), orientation and falling (-200), so the baseline is already fairly safe and
   the headroom for a curriculum-only fix is small.
-- The 5 % joint-limit threshold (50 of 1000 steps) is near B0's own average (~40 on stairs), so the gate trims the tail of the
+- The 5 % joint-limit threshold (50 of 1000 steps) is near Baseline's own average (~40 on stairs), so the gate trims the tail of the
   distribution rather than selecting a safe regime.
 - Gating slows progress, so gated robots spend more of training on hard rows with an unsafe gait *before* being promoted, rather than
   learning a safe gait on easy rows. (Plausible, but no evidence collected.)
 
 ### 5.5 Evidence that motivates the allocation idea (not a test of it)
 
-Per-type training curves show flat terrain plateauing around iteration 6k (B0: ~5.5, "plateau since ~6k") while stairs and ramp are still
+Per-type training curves show flat terrain plateauing around iteration 6k (Baseline: ~5.5, "plateau since ~6k") while stairs and ramp are still
 rising at 15k (~4.8, ~4.6). So a fixed 20 % of the environments stays on flat terrain the policy has already mastered. This is the
 observation Proposal B would exploit. Stating it as motivation is fine; claiming a sample-efficiency gain is not.
 
 ### 5.6 Limitations to say out loud
 
-- **One seed per variant.** No confidence intervals. The B0-vs-S gaps in joint-limit use are large (2-5x) but could still partly be seed
-  variation. The most valuable single addition is seeds 1 and 2 for B0, B1 and S1 (the repo already builds 95 % CIs automatically).
+- **One seed per variant.** No confidence intervals. The Baseline-vs-S gaps in joint-limit use are large (2-5x) but could still partly be seed
+  variation. The most valuable single addition is seeds 1 and 2 for Baseline, RewardPenalty and HardGate (the repo already builds 95 % CIs automatically).
 - **Proxy evaluation:** training terrain, one command (0.5 m/s), fallen robots included in per-metre rates. The held-out grid in
-  `terrain_spec.md` (seed 1234567, friction, tracking error) was not run.
-- **Unexplained ramp-row-0 effect:** every gated variant falls there (S1 92 %, S2 80 %, S3 58 % survival) and B0/B1 do not (100 %). Find out
-  why before the talk (a video of S3 on that row), because it is the sort of thing a question will land on.
+  `11_terrain_spec.md` (seed 1234567, friction, tracking error) was not run.
+- **Unexplained ramp-row-0 effect:** every gated variant falls there (HardGate 92 %, SoftScore 80 %, Adaptive 58 % survival) and Baseline/RewardPenalty do not (100 %). Find out
+  why before the talk (a video of Adaptive on that row), because it is the sort of thing a question will land on.
 - **Thresholds are untuned first guesses.** A sweep over the thresholds would test whether *any* gate setting helps.
-- S2 was resumed after a crash (iteration 5,300); S1 was trained on a different GPU.
+- SoftScore was resumed after a crash (iteration 5,300); HardGate was trained on a different GPU.
 
 ---
 
@@ -197,32 +197,32 @@ observation Proposal B would exploit. Stating it as motivation is fine; claiming
 | Question                                               | Answer                                                                                                                                                                                            |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Did your improvement work?                             | Not as hypothesised. Gating didn't improve safety and the strictest gate hurt it. The reward penalty did improve safety, at a capability cost.                                                    |
-| Is that a failure for the heuristic track?             | The track asks for evidence on the proposal. We have a controlled, negative-and-informative result plus a working control (B1); we should not oversell it.                                        |
-| Why is B1 even in a curriculum project?                | Without it a safety gain could be reward shaping. It shows the safe end of the trade-off and shows the curriculum alone doesn't reach it.                                                         |
+| Is that a failure for the heuristic track?             | The track asks for evidence on the proposal. We have a controlled, negative-and-informative result plus a working control (RewardPenalty); we should not oversell it.                                        |
+| Why is RewardPenalty even in a curriculum project?                | Without it a safety gain could be reward shaping. It shows the safe end of the trade-off and shows the curriculum alone doesn't reach it.                                                         |
 | Why would a stricter gate be *less* safe?              | Untested. See 5.4: gate does not touch the gradient, and slower promotion may mean more time on hard rows with an unsafe gait.                                                                    |
 | Could this be seed noise?                              | Possibly in part. One seed. The effect sizes are large but we have no CI; adding seeds is the first next step.                                                                                    |
 | Why a humanoid when the paper used a quadruped?        | The G1 is what we could run (Unitree provides a task); it's a harder balance problem, so safety matters more. Our reward set is Unitree's, not the paper's nine terms (see `docs/03_rewards.md`). |
-| Do your results say anything about the paper's claims? | Only that its curriculum rule transfers to a humanoid with a height scan (B0 reaches stairs row ~4.8 of 9, still rising). We did not test the paper's parallelism claims.                         |
+| Do your results say anything about the paper's claims? | Only that its curriculum rule transfers to a humanoid with a height scan (Baseline reaches stairs row ~4.8 of 9, still rising). We did not test the paper's parallelism claims.                         |
 | Training time?                                         | 12.3-16 h per run on one GPU, ~1.47 B samples; not comparable to the paper's minutes (different robot, perception, 15k iterations).                                                               |
-| What would you do with another week?                   | Seeds 1-2 for B0/B1/S1; held-out eval; threshold sweep; video of ramp row 0; then adaptive allocation.                                                                                            |
+| What would you do with another week?                   | Seeds 1-2 for Baseline/RewardPenalty/HardGate; held-out eval; threshold sweep; video of ramp row 0; then adaptive allocation.                                                                                            |
 
 ---
 
 ## 7. To do before the talk
 
-- [x] Resolve section 0: **A is the proposal, B is future work.** Remaining: rewrite the LaTeX Section 5 around A.
+- [x] Resolve section 0: **A is the proposal, B is future work.** LaTeX rewritten in `report/main.tex` (compiles, 8 pages; gating is the proposal, allocation is a future-work section).
 - [x] Seeds: **single seed**, stated on every results slide.
 - [ ] Ramp-row-0 falls. What this means: in the evaluation sweep (`row_sweep.py`), on the *easiest* ramp (row 0, 2.9-5.9 deg) the three
-  gated policies S1/S2/S3 have robots that fall (survival 92 % / 80 % / 58 %) while B0 and B1 never do (100 %), and no variant falls on
+  gated policies HardGate/SoftScore/Adaptive have robots that fall (survival 92 % / 80 % / 58 %) while Baseline and RewardPenalty never do (100 %), and no variant falls on
   ramp rows 1-6. It is odd because the easy ramp should be the safest place. We do not know the cause. To answer a question about it,
-  record a video of S3 on that row (command in `results/README.md` section 6) and say what you see; otherwise say "unexplained, 
+  record a video of Adaptive on that row (command in `docs/10_results.md` section 6) and say what you see; otherwise say "unexplained, 
   single seed, possibly a gap in what the gated policy saw on row 0 during training".
 - [ ] Held-out evaluation. What this means: our numbers come from `row_sweep.py`, which tests on the **same terrain the policies trained on**
-  with one fixed command (0.5 m/s). The proper test (`terrain_spec.md`) uses fresh terrain generated with a reserved seed (1234567), plus
+  with one fixed command (0.5 m/s). The proper test (`11_terrain_spec.md`) uses fresh terrain generated with a reserved seed (1234567), plus
   different friction values and several commands. We did not run it, so on every results slide say: "proxy evaluation on training terrain".
   Running it is optional and not needed if the slide says that.
-- [x] Stale docs: not deleted (see below); `docs/01`, `06`, `08` updated to point to `results/README.md` for results.
-- [x] Rudin et al. check (done against arXiv v3 main text; the appendix was only available as a summary). Corrections already applied above:
+- [x] Stale docs: not deleted (see below); `docs/01`, `06`, `08` updated to point to `docs/10_results.md` for results.
+- [x] Rudin et al. check: main text (Secs. 1-5) verified against `rudin22a.pdf`. The supplementary material (hyperparameter table, minibatches, epochs, T = 24) is **not** in that PDF; marked `	odo` in `report/main.tex` for the final pass. Earlier notes below came from the arXiv HTML. Corrections already applied above:
   - 0.5 s corresponds to **25** steps in the paper; our T = 24 matches its deployed setting but is not "0.5 s" in the paper's wording.
   - The paper says **"5 runs"** (Fig. 4: average and std over 5 runs), not seeds; Fig. 4 is the robots / batch-size sweep (4a reward vs robots,
     4b training time, 4c reward vs time).

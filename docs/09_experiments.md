@@ -1,8 +1,8 @@
 # Experiments
 
 Five training variants, all on the Unitree G1 (29-dof, perceptive policy) with the same PPO settings. Each differs from
-**Baseline** by exactly one thing (checked with `scripts/compare_env_yaml.py`). Results: [README](README.md#headline-results),
-[results/](results/README.md).
+**Baseline** by exactly one thing (checked with `scripts/compare_env_yaml.py`). Results: [README](../README.md#headline-results),
+[results](10_results.md).
 
 | Name | Task id | What changes vs Baseline | Question it answers |
 |---|---|---|---|
@@ -65,7 +65,7 @@ learning. Gate diagnostics, logged for the gate variants:
 
 Evaluation (`scripts/row_sweep.py`): 50 robots per terrain type and row, one 20 s episode at 0.5 m/s, rows 0-9 averaged. Metrics:
 distance (m), joint-limit steps per metre, contact steps per metre, fall rate. Terrain types: flat, stairs (3-21 cm), ramps (2.9-30 deg).
-This is a proxy on training terrain; the held-out evaluation is specified in [terrain_spec.md](terrain_spec.md).
+This is a proxy on training terrain; the held-out evaluation is specified in [terrain_spec.md](11_terrain_spec.md).
 
 ## Adding a variant
 

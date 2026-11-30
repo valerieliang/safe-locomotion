@@ -164,12 +164,12 @@ def _terrain_log(
 
 
 # ----------------------------------------------------------------------------------------------------------------
-# Safety-gated terrain curricula (S1, S2, S3)
+# Safety-gated terrain curricula (HardGate, SoftScore, Adaptive)
 # ----------------------------------------------------------------------------------------------------------------
 def terrain_levels_safety_gated(
     env: ManagerBasedRLEnv,
     env_ids: Sequence[int],
-    mode: str = "S1",
+    mode: str = "HardGate",
     max_joint_limit_frac: float = 0.05,
     max_contact_frac: float = 0.05,
     tighten: float = 0.0,
@@ -177,33 +177,33 @@ def terrain_levels_safety_gated(
     promote_score: float = 0.85,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> dict[str, torch.Tensor]:
-    """Terrain curriculum that promotes only robots that walked far AND safely. Demotion is unchanged from B0.
+    """Terrain curriculum that promotes only robots that walked far AND safely. Demotion is unchanged from Baseline.
 
     Safety quantities come from the per-episode counters (``SafetyCounters``; the curriculum runs before the managers
     reset, so they hold full-episode values). Step counts are turned into fractions of the episode's steps, so a
     robot that fell early is not judged on a shorter window than one that ran all 20 s:
 
-        jl  = joint_limit_steps / episode_steps    (joint position or velocity limit exceeded; terrain_spec s7)
-        con = contact_steps     / episode_steps    (non-ankle contact above 1 N; terrain_spec s7)
-        far = distance > terrain_size / 2          (B0's promotion test)
+        jl  = joint_limit_steps / episode_steps    (joint position or velocity limit exceeded; docs/11_terrain_spec.md s7)
+        con = contact_steps     / episode_steps    (non-ankle contact above 1 N; docs/11_terrain_spec.md s7)
+        far = distance > terrain_size / 2          (Baseline's promotion test)
 
     Modes:
-        S1  hard gate:   promote iff far and not fell and jl <= max_joint_limit_frac and con <= max_contact_frac
-        S2  soft score:  safety = 0 if fell else 1 - clip(0.5 * jl / max_joint_limit_frac + 0.5 * con / max_contact_frac, 0, 1)
+        HardGate  hard gate:   promote iff far and not fell and jl <= max_joint_limit_frac and con <= max_contact_frac
+        SoftScore  soft score:  safety = 0 if fell else 1 - clip(0.5 * jl / max_joint_limit_frac + 0.5 * con / max_contact_frac, 0, 1)
                          dist   = clip(distance / (terrain_size / 2), 0, 1)
                          promote iff alpha * dist + (1 - alpha) * safety >= promote_score
-                         (with alpha 0.5, a perfectly safe robot is promoted at (2 * promote_score - 1) of the B0
-                         distance: 70 % for 0.85, 50 % for 0.75 (the S2 config). An unsafe one never: with safety 0
+                         (with alpha 0.5, a perfectly safe robot is promoted at (2 * promote_score - 1) of the Baseline
+                         distance: 70 % for 0.85, 50 % for 0.75 (the SoftScore config). An unsafe one never: with safety 0
                          the maximum score is alpha = 0.5 < promote_score)
-        S3  adaptive:    S1 with both thresholds shrunk linearly with the robot's current level:
+        Adaptive  adaptive:    HardGate with both thresholds shrunk linearly with the robot's current level:
                          thr(level) = thr * (1 - tighten * level / (num_rows - 1)); ``tighten`` in [0, 1)
-                         tighten = 0 is exactly S1.
+                         tighten = 0 is exactly HardGate.
 
-    ``mode`` is one of "S1", "S2", "S3". Extra log keys (``Curriculum/terrain_levels/...``):
-        ``frac_blocked``  among resetting envs: far enough for B0 but refused promotion by the safety rule.
-        ``frac_far``      among resetting envs: B0 would have promoted.
+    ``mode`` is one of "HardGate", "SoftScore", "Adaptive". Extra log keys (``Curriculum/terrain_levels/...``):
+        ``frac_blocked``  among resetting envs: far enough for Baseline but refused promotion by the safety rule.
+        ``frac_far``      among resetting envs: Baseline would have promoted.
     """
-    if mode not in ("S1", "S2", "S3"):
+    if mode not in ("HardGate", "SoftScore", "Adaptive"):
         raise ValueError(f"unknown safety-gate mode {mode!r}")
     asset: Articulation = env.scene[asset_cfg.name]
     terrain: TerrainImporter = env.scene.terrain
@@ -220,14 +220,14 @@ def terrain_levels_safety_gated(
     con = counters.contact_steps[env_ids].float() / steps
     fell = counters.fell[env_ids]
 
-    if mode == "S2":
+    if mode == "SoftScore":
         unsafe = 0.5 * jl / max_joint_limit_frac + 0.5 * con / max_contact_frac
         safety = (1.0 - unsafe.clamp(0.0, 1.0)) * (~fell).float()
         score = alpha * (distance / half).clamp(0.0, 1.0) + (1.0 - alpha) * safety
         promote = score >= promote_score
     else:
         scale = 1.0
-        if mode == "S3":
+        if mode == "Adaptive":
             num_rows = terrain.cfg.terrain_generator.num_rows
             level = terrain.terrain_levels[env_ids].float()
             scale = 1.0 - tighten * level / max(num_rows - 1, 1)
@@ -235,7 +235,7 @@ def terrain_levels_safety_gated(
         promote = far & safe
 
     move_up = promote & ran
-    # demotion: identical to B0 (walked less than half of the commanded distance)
+    # demotion: identical to Baseline (walked less than half of the commanded distance)
     move_down = distance < torch.norm(command[env_ids, :2], dim=1) * env.max_episode_length_s * 0.5
     move_down = move_down & ~(far | move_up) & ran
     terrain.update_env_origins(env_ids, move_up, move_down)

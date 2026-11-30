@@ -1,4 +1,4 @@
-# 02. The environment (`SafeLoco-G1-B0-v1`)
+# 02. The environment (`SafeLoco-G1-Baseline-v1`)
 
 Source of truth: `source/safe_locomotion/safe_locomotion/tasks/g1/velocity_env_cfg.py`
 (classes `RobotEnvV1Cfg` and the v0 classes it inherits from). Terrain geometry comes from Isaac Lab
@@ -6,7 +6,7 @@ Source of truth: `source/safe_locomotion/safe_locomotion/tasks/g1/velocity_env_c
 
 **v0 vs v1 in one line:** v1 = v0 + a 187-ray height scan in the observations, per-type and safety
 logging, curriculum state saved with checkpoints, and a fix so robots really start on row 0. Rewards,
-terrain, commands, events and terminations are the same. v0 (`SafeLoco-G1-B0-v0`) stays registered so
+terrain, commands, events and terminations are the same. v0 (`SafeLoco-G1-Baseline-v0`) stays registered so
 old checkpoints still load.
 
 ## Terrain grid
@@ -54,7 +54,7 @@ walk uphill to leave the tile.
 
 ### Eval levels -> training rows
 
-Position on the row axis where each [terrain_spec.md](../terrain_spec.md) level falls (row r covers r to
+Position on the row axis where each [terrain_spec.md](11_terrain_spec.md) level falls (row r covers r to
 r+1). Computed from the formulas above.
 
 | Eval level | Stairs | Row position | Ramp | Row position |
@@ -135,7 +135,7 @@ directly.
   divided by 20 s. If that is **> 0.8 x the term's weight (1.0)**, i.e. they tracked well about 80% of the
   time, then vx and vy ranges each widen by 0.1 m/s on both sides, clipped to the ceiling.
 - So vx reaches its 1.0 m/s ceiling after 9 successful checks. Logged as `Curriculum/lin_vel_cmd_levels`
-  (current max vx). In B0-v1 seed 0 it hit 1.0 at iteration ~4,300.
+  (current max vx). In Baseline-v1 seed 0 it hit 1.0 at iteration ~4,300.
 - Yaw rate is not on a curriculum (it starts at its ceiling).
 
 ## Terrain curriculum
@@ -152,7 +152,7 @@ Runs at every reset, for the robots being reset:
    everything (same as the paper).
 5. The robot respawns at the centre of a tile in its new row (same column), with a random offset (below).
 
-Note that B0 never looks at falls or safety: a robot that falls after walking 4.1 m is still promoted.
+Note that Baseline never looks at falls or safety: a robot that falls after walking 4.1 m is still promoted.
 
 **v1 initial-reset fix.** When the environment is created, every robot is reset once while still sitting
 at its creation-time grid position, far from its tile centre. In v0 the curriculum measured that bogus

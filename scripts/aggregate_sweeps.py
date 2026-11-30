@@ -1,7 +1,7 @@
 """Aggregate row_sweep CSVs across training seeds and variants; write summary tables and the key plots.
 
 Input files are named ``<variant>_s<seed>.csv`` (e.g. outputs/sweeps/S1_s2.csv), produced by scripts/row_sweep.py.
-Unit of replication is the training seed (terrain_spec.md section 9): cells are first reduced per seed, then
+Unit of replication is the training seed (11_terrain_spec.md section 9): cells are first reduced per seed, then
 mean and 95 % t-interval are taken across seeds.
 
 Metrics per (variant, terrain, row):
@@ -9,7 +9,7 @@ Metrics per (variant, terrain, row):
     jl_per_m             mean joint-limit steps / mean path length
     contact_per_m        mean contact steps / mean path length
     distance             mean distance walked (m)   (capability proxy; the sweep commands a constant 0.5 m/s)
-NOTE: row_sweep averages over ALL robots, including fallen ones, whereas terrain_spec.md section 8 excludes fallen
+NOTE: row_sweep averages over ALL robots, including fallen ones, whereas 11_terrain_spec.md section 8 excludes fallen
 episodes from per-meter rates. Use this for quick comparison; official numbers need the per-episode harness.
 
 Usage:
@@ -28,8 +28,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-ORDER = ["B0", "B1", "S1", "S2", "S3"]
-COLORS = {"B0": "#444444", "B1": "#1f77b4", "S1": "#d62728", "S2": "#2ca02c", "S3": "#9467bd"}
+ORDER = ["Baseline", "RewardPenalty", "HardGate", "SoftScore", "Adaptive"]
+COLORS = {"Baseline": "#444444", "RewardPenalty": "#1f77b4", "HardGate": "#d62728", "SoftScore": "#2ca02c", "Adaptive": "#9467bd"}
 METRICS = ["fall_rate", "jl_per_m", "contact_per_m", "distance"]
 
 

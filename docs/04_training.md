@@ -35,7 +35,7 @@ Source of truth: `source/safe_locomotion/safe_locomotion/tasks/g1/rsl_rl_ppo_cfg
 2. **Learn:** 5 epochs x 4 minibatches (24,576 samples each) = **20 gradient updates**.
 3. **Discard:** PPO is on-policy, so the samples are thrown away and the next iteration collects new ones.
 
-Timing (B0-v1 seed 0 logs): about 2.8 s collecting + 0.13 s learning, so **about 3 s per iteration**.
+Timing (Baseline-v1 seed 0 logs): about 2.8 s collecting + 0.13 s learning, so **about 3 s per iteration**.
 15,000 iterations took **12.55 h** (`runs/runs.csv`). Expect 12-13 h per run on the same machine.
 
 ## Comparison with the paper
@@ -62,23 +62,23 @@ distance-based terrain curriculum with random row after the top.
 
 Run from the repo root with the Isaac Lab venv active (`D:\rl\.venv\Scripts\Activate.ps1`).
 
-**Train** (logs go to `logs\rsl_rl\safeloco_g1_b0_v1\<timestamp>_<run_name>\`):
+**Train** (logs go to `logs\rsl_rl\safeloco_g1_baseline_v1\<timestamp>_<run_name>\`):
 
 ```powershell
-python scripts\rsl_rl\train.py --headless --task SafeLoco-G1-B0-v1 --seed 0 --run_name b0v1_seed0
+python scripts\rsl_rl\train.py --headless --task SafeLoco-G1-Baseline-v1 --seed 0 --run_name baseline_seed0
 ```
 
 **Smoke test** (a few iterations with few robots, to check that a change runs; delete the folder after):
 
 ```powershell
-python scripts\rsl_rl\train.py --headless --task SafeLoco-G1-B0-v1 --seed 0 --num_envs 256 --max_iterations 5 --run_name smoke
+python scripts\rsl_rl\train.py --headless --task SafeLoco-G1-Baseline-v1 --seed 0 --num_envs 256 --max_iterations 5 --run_name smoke
 ```
 
 **Resume** (loads `model_<N>.pt` and the matching `curriculum_<N>.pt`, so terrain rows and command ranges
 continue where they were):
 
 ```powershell
-python scripts\rsl_rl\train.py --headless --task SafeLoco-G1-B0-v1 --seed 0 --resume --load_run <run folder> --checkpoint model_5000.pt --max_iterations 10000
+python scripts\rsl_rl\train.py --headless --task SafeLoco-G1-Baseline-v1 --seed 0 --resume --load_run <run folder> --checkpoint model_5000.pt --max_iterations 10000
 ```
 
 - `--max_iterations` on resume is the number of **additional** iterations (rsl_rl continues counting
@@ -91,7 +91,7 @@ python scripts\rsl_rl\train.py --headless --task SafeLoco-G1-B0-v1 --seed 0 --re
   `params/git.yaml` and the uncommitted diff in `params/git.diff`. A clean commit means the run can be
   reproduced exactly.
 - **Log right after finishing**, before changing any code:
-  `python scripts\log_run.py --variant B0 --run_dir logs\rsl_rl\safeloco_g1_b0_v1\<run folder> --storage "<backup link>"`.
+  `python scripts\log_run.py --variant Baseline --run_dir logs\rsl_rl\safeloco_g1_baseline_v1\<run folder> --storage "<backup link>"`.
 - Use seeds 0, 1, 2. Never seed 1234567 (reserved for eval).
 - A new variant gets its own env config class and task id, and `scripts\compare_env_yaml.py` must show
-  only the intended differences from B0 ([05](05_logging_and_tools.md)).
+  only the intended differences from Baseline ([05](05_logging_and_tools.md)).

@@ -21,23 +21,23 @@ Their robot is a quadruped (ANYmal). Ours is the **Unitree G1 humanoid, 29 joint
 
 ## Variants
 
-All variants train from scratch. Each one is identical to B0 except for one change. Every variant uses
-the terrain curriculum and the speed curriculum; only the promotion rule (or B1's rewards) differs.
+All variants train from scratch. Each one is identical to Baseline except for one change. Every variant uses
+the terrain curriculum and the speed curriculum; only the promotion rule (or RewardPenalty's rewards) differs.
 
 | Variant | Promotion rule | Reward | Why it exists | Code status |
 |---|---|---|---|---|
-| **B0** | Distance only: walked > 4 m (Rudin's rule) | Unitree set + our fixes | Baseline | `SafeLoco-G1-B0-v1` |
-| **B1** | Same as B0 | B0 with `dof_pos_limits` and `undesired_contacts` x10 | Separates "safer reward" from "safer curriculum" | Run (seed 0) |
-| **S1** | Distance > 4 m **and** every safety threshold met (hard gate) | Same as B0 | Main idea | Run (seed 0) |
-| **S2** | Weighted score of distance and safety | Same as B0 | Soft version of S1 | Run (seed 0) |
-| **S3** (optional) | Safety thresholds tighten as the level rises | Same as B0 | Level-dependent gate | Run (seed 0) |
+| **Baseline** | Distance only: walked > 4 m (Rudin's rule) | Unitree set + our fixes | Baseline | `SafeLoco-G1-Baseline-v1` |
+| **RewardPenalty** | Same as Baseline | Baseline with `dof_pos_limits` and `undesired_contacts` x10 | Separates "safer reward" from "safer curriculum" | Run (seed 0) |
+| **HardGate** | Distance > 4 m **and** every safety threshold met (hard gate) | Same as Baseline | Main idea | Run (seed 0) |
+| **SoftScore** | Weighted score of distance and safety | Same as Baseline | Soft version of HardGate | Run (seed 0) |
+| **Adaptive** (optional) | Safety thresholds tighten as the level rises | Same as Baseline | Level-dependent gate | Run (seed 0) |
 
 All five variants are implemented and trained (seed 0 only). Thresholds, multipliers and results are in
-[../results/README.md](../results/README.md), which is the authoritative record.
+[10_results.md](10_results.md), which is the authoritative record.
 
 ## Plan
 
-- **Seeds:** originally planned 0, 1, 2 for B0, B1, S1, S2 (12 runs). **Actual: seed 0 only, for B0, B1, S1, S2, S3.** Seed `1234567` is reserved for the
+- **Seeds:** originally planned 0, 1, 2 for Baseline, RewardPenalty, HardGate, SoftScore (12 runs). **Actual: seed 0 only, for Baseline, RewardPenalty, HardGate, SoftScore, Adaptive.** Seed `1234567` is reserved for the
   eval terrain and is never used for training.
 - **Length:** 15,000 iterations per run (`max_iterations = 15000` in `rsl_rl_ppo_cfg.py`, v1), about
   12.5 h on one GPU.
@@ -45,7 +45,7 @@ All five variants are implemented and trained (seed 0 only). Thresholds, multipl
   based on eval results. (Checkpoints are saved every 100 iterations plus at the end; numbering starts at
   0, so the last one is 14999.)
 - **Main results:** evaluate each final checkpoint on the held-out grid in
-  [terrain_spec.md](../terrain_spec.md) (terrain x level x friction x command, eval seed 1234567).
+  [terrain_spec.md](11_terrain_spec.md) (terrain x level x friction x command, eval seed 1234567).
 - **Training-side results:** the "terrain level over training" curves come from the TensorBoard logs
   ([05](05_logging_and_tools.md)).
 
@@ -64,4 +64,4 @@ All five variants are implemented and trained (seed 0 only). Thresholds, multipl
 | Terrain type | Column group of the grid: flat, stairs or ramp. A robot keeps its type for the whole run. |
 | Actor / critic | Actor: network that picks actions (the policy). Critic: network that predicts future reward, used only during training. |
 | PPO | Proximal Policy Optimization, the RL algorithm (rsl_rl implementation). |
-| Baseline | The method we compare against (B0), not a first version we build on. |
+| Baseline | The method we compare against (Baseline), not a first version we build on. |

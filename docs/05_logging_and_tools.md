@@ -68,7 +68,7 @@ Details:
 
 The **stairs** tags matter most: stairs is the main stress terrain in the eval spec.
 
-Healthy B0-v1 run (seed 0, from its logs):
+Healthy Baseline-v1 run (seed 0, from its logs):
 
 1. `Train/mean_episode_length` goes to about 1000 and `Episode_Termination/time_out` to about 99%.
 2. `Curriculum/lin_vel_cmd_levels` climbs from 0.1 to 1.0 (reached at iteration ~4,300).
@@ -95,11 +95,11 @@ Watch or record a checkpoint, and export `policy.pt` / `policy.onnx` to `exporte
 
 ```powershell
 # free play: 32 robots on a small 2 x 10 grid, random commands
-python scripts\rsl_rl\play.py --task SafeLoco-G1-B0-v1 --checkpoint <path>\model_14999.pt
+python scripts\rsl_rl\play.py --task SafeLoco-G1-Baseline-v1 --checkpoint <path>\model_14999.pt
 # pinned: all robots on stairs row 8, constant 0.5 m/s forward, curriculum off, no pushes, camera follows robot 0
-python scripts\rsl_rl\play.py --task SafeLoco-G1-B0-v1 --checkpoint <path>\model_14999.pt --num_envs 8 --terrain_type stairs --terrain_row 8
+python scripts\rsl_rl\play.py --task SafeLoco-G1-Baseline-v1 --checkpoint <path>\model_14999.pt --num_envs 8 --terrain_type stairs --terrain_row 8
 # same, headless video of 500 steps (10 s), faster command
-python scripts\rsl_rl\play.py --task SafeLoco-G1-B0-v1 --checkpoint <path>\model_14999.pt --headless --video --video_length 500 --num_envs 8 --terrain_type ramp --terrain_row 5 --forward_speed 1.0
+python scripts\rsl_rl\play.py --task SafeLoco-G1-Baseline-v1 --checkpoint <path>\model_14999.pt --headless --video --video_length 500 --num_envs 8 --terrain_type ramp --terrain_row 5 --forward_speed 1.0
 ```
 
 `--terrain_type` (`flat` / `stairs` / `ramp`), `--terrain_row` (0-9, default 0) and `--forward_speed`
@@ -128,8 +128,8 @@ randomization still on, training spawn (pit centre, random yaw).
 Appends one finished run to `runs/runs.csv`. Reads `params/` and the event files (CPU only).
 
 ```powershell
-python scripts\log_run.py --variant B0 --run_dir logs\rsl_rl\safeloco_g1_b0_v1\<run folder> --storage "<link>" --notes "..."
-python scripts\log_run.py --variant B0 --latest logs\rsl_rl\safeloco_g1_b0_v1 --dry_run
+python scripts\log_run.py --variant Baseline --run_dir logs\rsl_rl\safeloco_g1_baseline_v1\<run folder> --storage "<link>" --notes "..."
+python scripts\log_run.py --variant Baseline --latest logs\rsl_rl\safeloco_g1_baseline_v1 --dry_run
 ```
 
 ### `runs/runs.csv` columns
@@ -137,7 +137,7 @@ python scripts\log_run.py --variant B0 --latest logs\rsl_rl\safeloco_g1_b0_v1 --
 | Column | Meaning |
 |---|---|
 | `logged_at` | When `log_run.py` ran |
-| `variant` | B0, B1, S1, S2, S3 |
+| `variant` | Baseline, RewardPenalty, HardGate, SoftScore, Adaptive |
 | `train_seed` | Seed from `agent.yaml` |
 | `run_dir`, `run_path` | Run folder name and full local path |
 | `task_code_commit`, `task_code_dirty` | Commit the run trained on (from `params/git.yaml`; for older runs inferred from the folder time, dirty = unknown) |
@@ -161,7 +161,7 @@ python scripts\compare_env_yaml.py <run A> <run B>
 python scripts\compare_env_yaml.py <run A> <run B> --ignore seed run_name
 ```
 
-Use it for every new variant: B1 vs B0 should differ only in reward weights, S1 vs B0 only in the
+Use it for every new variant: RewardPenalty vs Baseline should differ only in reward weights, HardGate vs Baseline only in the
 `terrain_levels` function.
 
 ### `scripts/tb_layout.py`
@@ -183,7 +183,7 @@ type (flat solid, stairs dashed, ramp dotted). Works on runs in progress and on 
 skipped and listed). Output: `plots/<timestamp>/` by default.
 
 ```powershell
-python scripts\plot_runs.py logs\rsl_rl\safeloco_g1_b0_v1\<run>
-python scripts\plot_runs.py <B0 run> <B1 run> <S1 run> --labels B0 B1 S1
+python scripts\plot_runs.py logs\rsl_rl\safeloco_g1_baseline_v1\<run>
+python scripts\plot_runs.py <Baseline run> <RewardPenalty run> <HardGate run> --labels Baseline RewardPenalty HardGate
 python scripts\plot_runs.py <run> --smooth 50 --out plots\b0_final
 ```

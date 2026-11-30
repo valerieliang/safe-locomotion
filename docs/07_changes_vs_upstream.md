@@ -5,7 +5,7 @@ Upstream: [unitree_rl_lab](https://github.com/unitreerobotics/unitree_rl_lab), c
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). Everything below was checked by diffing our files
 against the upstream files at that commit.
 
-## v0 changes (`SafeLoco-G1-B0-v0`)
+## v0 changes (`SafeLoco-G1-Baseline-v0`)
 
 ### `tasks/g1/velocity_env_cfg.py`
 
@@ -42,7 +42,7 @@ than `base_height`, the robot config (only the model path is read from `UNITREE_
 `lin_vel_cmd_levels` curriculum function. `train.py` / `play.py` only register our tasks and drop the
 deploy-config export.
 
-## v1 changes (`SafeLoco-G1-B0-v1`)
+## v1 changes (`SafeLoco-G1-Baseline-v1`)
 
 v1 is defined as subclasses at the bottom of `velocity_env_cfg.py`; the v0 classes above them are frozen
 so old checkpoints still load.
@@ -50,9 +50,9 @@ so old checkpoints still load.
 | Change | Where | Why |
 |---|---|---|
 | 187-ray height scan in policy and critic (history 1; proprioception keeps history 5) | `ObservationsV1Cfg` | The paper's policy is perceptive; the blind policy stalled around 7-8 cm stairs |
-| `terrain_levels_vel_logged`: same promotion logic as Isaac Lab, plus per-type and safety logging | `CurriculumV1Cfg`, `mdp/curriculums.py` | Needed to see stairs vs ramp vs flat, and for S1 |
+| `terrain_levels_vel_logged`: same promotion logic as Isaac Lab, plus per-type and safety logging | `CurriculumV1Cfg`, `mdp/curriculums.py` | Needed to see stairs vs ramp vs flat, and for HardGate |
 | Skip promotion/demotion for robots whose episode has not run yet | `mdp/curriculums.py` | Robots really start on row 0 |
-| `safety_counters` reward term (returns 0) | `RewardsV1Cfg`, `mdp/safety_counters.py` | Per-episode safety counts (spec section 7) for logging and for S1/S2 |
+| `safety_counters` reward term (returns 0) | `RewardsV1Cfg`, `mdp/safety_counters.py` | Per-episode safety counts (spec section 7) for logging and for HardGate/SoftScore |
 | Save and restore curriculum state next to each checkpoint | `mdp/curriculum_state.py`, `train.py` | Resumed runs would otherwise restart on row 0 at the slowest speed |
 | Pinned play config and `pin_terrain` | `RobotPlayPinnedEnvV1Cfg`, `mdp/pinning.py`, `play.py`, `row_sweep.py` | Videos and capability sweeps at a chosen type and row |
 | `train.py` writes `params/git.yaml` and `params/git.diff` | `scripts/rsl_rl/train.py` | Every run records its exact code |
@@ -65,5 +65,5 @@ Nothing in v1 changes the reward, terrain, commands, events or terminations.
 `patches/unitree_b0_terrain.patch` is a diff against upstream `4960b84` from before the port: the
 stairs/ramp terrain, start row 0, full command ranges from the start, the speed curriculum commented out,
 `clip_actions` and log std. It has no termination penalty and no terrain-relative heights, so it matches
-the **run 3** setup. Do not apply it to reproduce current runs. (`patches/README.md` calls it the run-4
+the **run 3** setup. Do not apply it to reproduce current runs. (an older note called it the run-4
 setup, but run 4's saved config already includes the -200 termination penalty.)

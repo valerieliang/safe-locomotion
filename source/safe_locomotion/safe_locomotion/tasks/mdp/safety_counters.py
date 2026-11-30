@@ -1,4 +1,4 @@
-"""Per-episode safety counters (definitions follow terrain_spec.md section 7).
+"""Per-episode safety counters (definitions follow 11_terrain_spec.md section 7).
 
 ``SafetyCounters`` is a class-based *reward* term used purely as a per-step hook: it updates its counters every
 environment step and returns zeros, so it never changes the reward. (Isaac Lab skips reward terms whose weight is

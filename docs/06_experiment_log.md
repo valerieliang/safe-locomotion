@@ -12,7 +12,7 @@ marked otherwise.
 | NVIDIA driver 595.xx and newer crash the Isaac Sim 5.1 renderer on RTX 50-series | Driver **580.88** |
 | Isaac Lab install fails on `flatdict` | `setuptools<80`, then `flatdict==4.0.1 --no-build-isolation`, before installing Isaac Lab |
 | Version conflicts | `tensordict==0.8.*`, `h5py==3.11.0` |
-| G1 model not found | Clone the G1/29dof part of `unitreerobotics/unitree_model` and set `UNITREE_MODEL_DIR` (see top-level README) |
+| G1 model not found | Clone the G1/29dof part of `unitreerobotics/unitree_model` and set `UNITREE_MODEL_DIR` (see 00_setup.md) |
 
 ## v0 runs (blind policy, seed 0, Unitree task plus stairs and ramps)
 
@@ -61,7 +61,7 @@ From the geometry in [02](02_environment.md): stairs pits deeper than about 0.58
 ~8.3 cm, i.e. rows 3+) and ramp pits from about 14.5 deg (rows 4+) were "fallen" at spawn (estimate).
 Fix: measure heights relative to the terrain under the robot (`tasks/mdp/terrain_relative.py`).
 
-### Run 5 = B0-v0 seed 0, Nov 8 21:36 (commit d964f32, inferred)
+### Run 5 = Baseline-v0 seed 0, Nov 8 21:36 (commit d964f32, inferred)
 
 - Config: speed curriculum on (vx, vy start +-0.1, yaw +-0.2), falling penalty, terrain-relative
   heights, clip 10, log std. 10k iterations, 7.95 h.
@@ -76,20 +76,20 @@ Fix: measure heights relative to the terrain under the robot (`tasks/mdp/terrain
 
 - Repo ported from a fork of unitree_rl_lab into `safe-locomotion`, now at `valerieliang/safe-locomotion`.
 - Cleanup PR: runs record their commit in `params/git.yaml` (and `params/git.diff`).
-- Final-env PR: the v1 environment (`SafeLoco-G1-B0-v1`).
+- Final-env PR: the v1 environment (`SafeLoco-G1-Baseline-v1`).
 - Later: `tb_layout.py`, `plot_runs.py`, terrain-level columns in `runs.csv`.
 
 ## Why v1
 
 1. The paper's policy is **perceptive** (it sees a terrain height scan); ours was blind.
-2. Blind B0 reached only about row 2.6 overall: roughly 7-8 cm stairs and 10-11 deg ramps (estimate,
+2. Blind Baseline reached only about row 2.6 overall: roughly 7-8 cm stairs and 10-11 deg ramps (estimate,
    from the overall mean, which also includes flat robots). That is far below the eval range (up to 21 cm
    and 30 deg).
-3. S1 needs per-type and safety logging (and a way for the curriculum to read safety counters).
+3. HardGate needs per-type and safety logging (and a way for the curriculum to read safety counters).
 4. 10k iterations looked short (the level was still rising).
 5. Robots did not really start on row 0 (initial-reset promotion, see [02](02_environment.md)).
 
-## B0-v1 seed 0, Nov 9 20:12 (commit 94e8ba3, clean)
+## Baseline-v1 seed 0, Nov 9 20:12 (commit 94e8ba3, clean)
 
 Run folder `2026-11-09_20-12-13_b0v1_seed0`, 15,000 iterations, 12.55 h.
 
@@ -117,21 +117,21 @@ Values near the end of training (iterations ~14,600-15,000, read from the logs):
   are 10.2-12.0 cm and 14.6-17.4 deg).
 - Contact and joint-limit counts jumped when robots started climbing (~4.5k). On stairs the joint-limit
   count peaked around 6k and has since come down, while the level kept rising.
-- `row_sweep.py` results: see [../results/README.md](../results/README.md).
+- `row_sweep.py` results: see [10_results.md](10_results.md).
 
 ## Takeaway so far
 
 - Under distance-only promotion, safety violations rose when robots moved onto harder terrain (stairs
   and ramp counts went up 2-3x once climbing began, and stairs and ramps are much worse than flat). This
   is the project's motivation.
-- But the perceptive B0 with Unitree's penalties is already fairly safe: falls are rare and
-  undesired-contact steps are about 2 per 1000-step episode on stairs. S1 has to beat a strong baseline
+- But the perceptive Baseline with Unitree's penalties is already fairly safe: falls are rare and
+  undesired-contact steps are about 2 per 1000-step episode on stairs. HardGate has to beat a strong baseline
   ([03](03_rewards.md), last section).
 
 ## Next runs
 
 | Run | Status |
 |---|---|
-| B1, S1, S2, S3 seed 0 | Done (Nov 28-30); runs, wall times and results in [../results/README.md](../results/README.md) |
+| RewardPenalty, HardGate, SoftScore, Adaptive seed 0 | Done (Nov 28-30); runs, wall times and results in [10_results.md](10_results.md) |
 | Any variant, seeds 1, 2 | Not run (single seed is a stated limitation) |
 | Held-out eval of all final checkpoints | Not run; `row_sweep.py` on training terrain was used as a proxy |
