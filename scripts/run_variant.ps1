@@ -1,14 +1,14 @@
 # Train one variant with one seed, log the run, and sweep the final checkpoint.
 #
 # Usage (repo root, Isaac Lab venv active):
-#   .\scripts\run_variant.ps1 -Variant S1 -Seed 0
-#   .\scripts\run_variant.ps1 -Variant B0 -Seed 1 -MaxIterations 15000
-#   .\scripts\run_variant.ps1 -Variant S1 -Seed 0 -Smoke        # 2-iteration smoke test, no logging/sweep
+#   .\scripts\run_variant.ps1 -Variant HardGate -Seed 0
+#   .\scripts\run_variant.ps1 -Variant Baseline -Seed 1 -MaxIterations 15000
+#   .\scripts\run_variant.ps1 -Variant HardGate -Seed 0 -Smoke        # 2-iteration smoke test, no logging/sweep
 #
 # Seeds: 0,1,2,... for training. Seed 1234567 is reserved for the held-out eval terrain: never train with it.
 # Output: logs\rsl_rl\safeloco_g1_<variant>_v1\<run>\ ; runs\runs.csv row ; outputs\sweeps\<Variant>_s<Seed>.csv
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("B0", "B1", "S1", "S2", "S3")][string]$Variant,
+    [Parameter(Mandatory = $true)][ValidateSet("Baseline", "RewardPenalty", "HardGate", "SoftScore", "Adaptive")][string]$Variant,
     [Parameter(Mandatory = $true)][int]$Seed,
     [int]$MaxIterations = 0,
     [switch]$Smoke

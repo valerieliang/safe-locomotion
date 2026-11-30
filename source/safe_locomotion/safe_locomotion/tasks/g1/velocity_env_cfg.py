@@ -1,7 +1,7 @@
 # Adapted from unitree_rl_lab (https://github.com/unitreerobotics/unitree_rl_lab, commit 4960b84),
 # tasks/locomotion/robots/g1/29dof/velocity_env_cfg.py. Apache-2.0 (see licenses/unitree_rl_lab_LICENSE).
 #
-# B0 changes vs. upstream (see git history; this file is the source of truth):
+# Baseline changes vs. upstream (see git history; this file is the source of truth):
 #   - training terrain: G1_STAIRS_RAMP_CFG (flat 20%, ascending stairs 3-21 cm 40%, ascending ramps 2.9-30 deg 40%)
 #   - max_init_terrain_level = 0 (all robots start on the easiest row)
 #   - speed curriculum ON: command ranges start at lin_vel x/y +-0.1 m/s and ang_vel_z +-0.2 rad/s from the start,
@@ -50,7 +50,7 @@ COBBLESTONE_ROAD_CFG = terrain_gen.TerrainGeneratorCfg(
 )
 
 
-# B0 training terrain: flat + ascending stairs + ascending ramps (matches eval spec ranges)
+# Baseline training terrain: flat + ascending stairs + ascending ramps (matches eval spec ranges)
 G1_STAIRS_RAMP_CFG = terrain_gen.TerrainGeneratorCfg(
     size=(8.0, 8.0),
     border_width=20.0,
@@ -89,7 +89,7 @@ class RobotSceneCfg(InteractiveSceneCfg):
         prim_path="/World/ground",
         terrain_type="generator",  # "plane", "generator"
         terrain_generator=G1_STAIRS_RAMP_CFG,
-        max_init_terrain_level=0,   # B0: every robot starts on the easiest row
+        max_init_terrain_level=0,   # Baseline: every robot starts on the easiest row
         collision_group=-1,
         physics_material=sim_utils.RigidBodyMaterialCfg(
             friction_combine_mode="multiply",
@@ -292,7 +292,7 @@ class RewardsCfg:
     )
 
     alive = RewTerm(func=mdp.is_alive, weight=0.15)
-    termination_penalty = RewTerm(func=mdp.is_terminated, weight=-200.0)  # B0: falling costs (as in Isaac Lab's G1 rough config)
+    termination_penalty = RewTerm(func=mdp.is_terminated, weight=-200.0)  # Baseline: falling costs (as in Isaac Lab's G1 rough config)
 
     # -- base
     base_linear_velocity = RewTerm(func=mdp.lin_vel_z_l2, weight=-2.0)
@@ -458,7 +458,7 @@ class RobotPlayEnvCfg(RobotEnvCfg):
 
 
 # ----------------------------------------------------------------------------------------------------------------
-# SafeLoco-G1-B0-v1: B0 with the final-experiment environment changes. Everything below is v1 only; v0 above is
+# SafeLoco-G1-Baseline-v1: Baseline with the final-experiment environment changes. Everything below is v1 only; v0 above is
 # frozen so old v0 checkpoints still load in play.py.
 # ----------------------------------------------------------------------------------------------------------------
 @configclass
@@ -547,7 +547,7 @@ class RewardsV1Cfg(RewardsCfg):
 
 @configclass
 class RobotEnvV1Cfg(RobotEnvCfg):
-    """B0-v1 training environment (see the changes listed in the commits on infra/final-env)."""
+    """Baseline-v1 training environment (see the changes listed in the commits on infra/final-env)."""
 
     observations: ObservationsV1Cfg = ObservationsV1Cfg()
     curriculum: CurriculumV1Cfg = CurriculumV1Cfg()
@@ -555,77 +555,77 @@ class RobotEnvV1Cfg(RobotEnvCfg):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Variants. Each changes ONLY its own piece relative to B0-v1; check with scripts/compare_env_yaml.py.
+# Variants. Each changes ONLY its own piece relative to Baseline-v1; check with scripts/compare_env_yaml.py.
 # The thresholds below are first guesses (to be justified/tuned by the team, see README "Variants").
 # ---------------------------------------------------------------------------------------------------------------
-# Safety-gate thresholds shared by S1/S2/S3, as fractions of the episode's steps. Written out explicitly (not left as
+# Safety-gate thresholds shared by HardGate/SoftScore/Adaptive, as fractions of the episode's steps. Written out explicitly (not left as
 # function defaults) so every run's params/env.yaml records them.
-#   joint limits 5 %  (50 / 1000 steps): B0-v1 averaged ~40-58 steps/episode on stairs during training, so the gate
-#                                        blocks a real share of B0's promotions.
-#   contacts   0.5 %  (5 / 1000 steps):  B0-v1 averaged ~1-2 steps/episode; at 5 % the contact gate would never bite.
+#   joint limits 5 %  (50 / 1000 steps): Baseline-v1 averaged ~40-58 steps/episode on stairs during training, so the gate
+#                                        blocks a real share of Baseline's promotions.
+#   contacts   0.5 %  (5 / 1000 steps):  Baseline-v1 averaged ~1-2 steps/episode; at 5 % the contact gate would never bite.
 SAFETY_GATE_THRESHOLDS = {"max_joint_limit_frac": 0.05, "max_contact_frac": 0.005}
 
 
 @configclass
-class RewardsB1Cfg(RewardsV1Cfg):
-    """B1: B0-v1 with larger safety penalties in the reward (distance-only promotion unchanged)."""
+class RewardsRewardPenaltyCfg(RewardsV1Cfg):
+    """RewardPenalty: Baseline-v1 with larger safety penalties in the reward (distance-only promotion unchanged)."""
 
     def __post_init__(self):
-        self.dof_pos_limits.weight = -50.0  # B0: -5   (joint position limits), x10
-        self.undesired_contacts.weight = -10.0  # B0: -1   (non-ankle contacts), x10
+        self.dof_pos_limits.weight = -50.0  # Baseline: -5   (joint position limits), x10
+        self.undesired_contacts.weight = -10.0  # Baseline: -1   (non-ankle contacts), x10
 
 
 @configclass
-class CurriculumS1Cfg(CurriculumV1Cfg):
-    """S1: hard gate (far AND no fall AND joint-limit / contact step fractions below threshold)."""
+class HardGateCfg(CurriculumV1Cfg):
+    """HardGate: hard gate (far AND no fall AND joint-limit / contact step fractions below threshold)."""
 
-    terrain_levels = CurrTerm(func=mdp.terrain_levels_safety_gated, params={"mode": "S1", **SAFETY_GATE_THRESHOLDS})
+    terrain_levels = CurrTerm(func=mdp.terrain_levels_safety_gated, params={"mode": "HardGate", **SAFETY_GATE_THRESHOLDS})
 
 
 @configclass
-class CurriculumS2Cfg(CurriculumV1Cfg):
-    """S2: soft score = alpha * distance + (1 - alpha) * safety, promote above a score threshold."""
+class SoftScoreCfg(CurriculumV1Cfg):
+    """SoftScore: soft score = alpha * distance + (1 - alpha) * safety, promote above a score threshold."""
 
     terrain_levels = CurrTerm(
         func=mdp.terrain_levels_safety_gated,
         # promote_score 0.75: at full distance safety must be >= 0.5, i.e. jl <= 5 % with no contacts -- the same
-        # strictness as S1's joint-limit gate, so S1 vs S2 isolates hard gate vs soft score. (0.85 needed jl <= ~3 %.)
-        params={"mode": "S2", **SAFETY_GATE_THRESHOLDS, "alpha": 0.5, "promote_score": 0.75},
+        # strictness as HardGate's joint-limit gate, so HardGate vs SoftScore isolates hard gate vs soft score. (0.85 needed jl <= ~3 %.)
+        params={"mode": "SoftScore", **SAFETY_GATE_THRESHOLDS, "alpha": 0.5, "promote_score": 0.75},
     )
 
 
 @configclass
-class CurriculumS3Cfg(CurriculumV1Cfg):
-    """S3: S1 whose thresholds tighten linearly with terrain level (down to 40 % at the top row)."""
+class AdaptiveCfg(CurriculumV1Cfg):
+    """Adaptive: HardGate whose thresholds tighten linearly with terrain level (down to 40 % at the top row)."""
 
     terrain_levels = CurrTerm(
-        func=mdp.terrain_levels_safety_gated, params={"mode": "S3", **SAFETY_GATE_THRESHOLDS, "tighten": 0.6}
+        func=mdp.terrain_levels_safety_gated, params={"mode": "Adaptive", **SAFETY_GATE_THRESHOLDS, "tighten": 0.6}
     )
 
 
 @configclass
-class RobotEnvB1Cfg(RobotEnvV1Cfg):
-    rewards: RewardsB1Cfg = RewardsB1Cfg()
+class RobotEnvRewardPenaltyCfg(RobotEnvV1Cfg):
+    rewards: RewardsRewardPenaltyCfg = RewardsRewardPenaltyCfg()
 
 
 @configclass
-class RobotEnvS1Cfg(RobotEnvV1Cfg):
-    curriculum: CurriculumS1Cfg = CurriculumS1Cfg()
+class RobotEnvHardGateCfg(RobotEnvV1Cfg):
+    curriculum: HardGateCfg = HardGateCfg()
 
 
 @configclass
-class RobotEnvS2Cfg(RobotEnvV1Cfg):
-    curriculum: CurriculumS2Cfg = CurriculumS2Cfg()
+class RobotEnvSoftScoreCfg(RobotEnvV1Cfg):
+    curriculum: SoftScoreCfg = SoftScoreCfg()
 
 
 @configclass
-class RobotEnvS3Cfg(RobotEnvV1Cfg):
-    curriculum: CurriculumS3Cfg = CurriculumS3Cfg()
+class RobotEnvAdaptiveCfg(RobotEnvV1Cfg):
+    curriculum: AdaptiveCfg = AdaptiveCfg()
 
 
 @configclass
 class RobotPlayEnvV1Cfg(RobotEnvV1Cfg):
-    """Play environment for B0-v1 (same settings as RobotPlayEnvCfg, on the v1 observations/curriculum/rewards)."""
+    """Play environment for Baseline-v1 (same settings as RobotPlayEnvCfg, on the v1 observations/curriculum/rewards)."""
 
     def __post_init__(self):
         super().__post_init__()
@@ -642,7 +642,7 @@ class NoCurriculumCfg:
 
 @configclass
 class RobotPlayPinnedEnvV1Cfg(RobotEnvV1Cfg):
-    """B0-v1 for videos and capability sweeps: robots are pinned to a terrain type/row (``mdp.pin_terrain``),
+    """Baseline-v1 for videos and capability sweeps: robots are pinned to a terrain type/row (``mdp.pin_terrain``),
     commanded with a constant forward velocity, curriculum off, no pushes, camera follows robot 0.
 
     The full 10 x 20 terrain grid is kept (row r = the same difficulty as training row r). Pinning is applied after the

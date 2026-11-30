@@ -4,8 +4,8 @@ Reads the run folder that rsl_rl / Isaac Lab writes (params/agent.yaml, params/e
 TensorBoard event files) and records what we need to reproduce and compare runs.
 
 Usage (from the safe-locomotion repo root, with the Isaac Lab venv active):
-    python scripts/log_run.py --variant B0 --latest logs/rsl_rl/safeloco_g1_b0_v0
-    python scripts/log_run.py --variant B0 --run_dir logs/rsl_rl/safeloco_g1_b0_v0/<run folder>
+    python scripts/log_run.py --variant Baseline --latest logs/rsl_rl/safeloco_g1_b0_v0
+    python scripts/log_run.py --variant Baseline --run_dir logs/rsl_rl/safeloco_g1_b0_v0/<run folder>
 Optional: --notes "..."  --storage "<drive/HF link>"  --dry_run
 """
 
@@ -185,7 +185,7 @@ def main():
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--run_dir", type=Path, help="A single run folder")
     src.add_argument("--latest", type=Path, metavar="EXPERIMENT_DIR", help="Use the newest run in this folder")
-    p.add_argument("--variant", required=True, help="B0, B1, S1, S2 or S3")
+    p.add_argument("--variant", required=True, help="Baseline, RewardPenalty, HardGate, SoftScore or Adaptive")
     p.add_argument("--storage", default="", help="Where the full run folder is backed up")
     p.add_argument("--notes", default="")
     p.add_argument("--dry_run", action="store_true", help="Print the row without writing it")

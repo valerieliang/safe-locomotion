@@ -1,4 +1,4 @@
-"""Terrain-relative height terms (B0 fix: world-z height checks break on inverted pyramid terrains,
+"""Terrain-relative height terms (Baseline fix: world-z height checks break on inverted pyramid terrains,
 where robots spawn below z = 0). On flat ground these reduce exactly to the world-z versions."""
 
 from __future__ import annotations

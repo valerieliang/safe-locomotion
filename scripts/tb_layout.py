@@ -2,7 +2,7 @@
 
 The layout is written to its OWN folder, logs/rsl_rl/_layout/, never into a training run. TensorBoard merges custom-scalar
 layouts across all runs under --logdir, and each chart's regexes are matched against every run, so one layout covers all
-runs and variants (B0-v0, B0-v1, B1, S1, ...). Old v0 runs simply show fewer lines (no per-terrain-type tags).
+runs and variants (Baseline-v0, Baseline-v1, RewardPenalty, HardGate, ...). Old v0 runs simply show fewer lines (no per-terrain-type tags).
 
 CPU only, no simulator, no torch. Re-running replaces the previous layout (only files inside _layout/ are touched).
 
@@ -24,7 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Shared with scripts/plot_runs.py so both tools group the same tags the same way.
 TERRAIN_TYPES = ("flat", "stairs", "ramp")
-TL = "Curriculum/terrain_levels"  # prefix of the per-type curriculum tags (B0-v1+); B0-v0 logs TL itself as one scalar
+TL = "Curriculum/terrain_levels"  # prefix of the per-type curriculum tags (Baseline-v1+); Baseline-v0 logs TL itself as one scalar
 # Reward terms with positive weight (velocity_env_cfg.py RewardsCfg). Every other Episode_Reward/* term is a penalty.
 POSITIVE_TERMS = ("track_lin_vel_xy", "track_ang_vel_z", "alive", "gait", "feet_clearance")
 # Logged under Episode_Reward/ but not rewards: safety_counters is a logging hook that always returns 0.

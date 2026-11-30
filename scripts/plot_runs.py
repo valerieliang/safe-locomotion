@@ -1,16 +1,16 @@
-"""Static PNG plots of one or more training runs, for the report (B0 vs B1 vs S1 is one command).
+"""Static PNG plots of one or more training runs, for the report (Baseline vs RewardPenalty vs HardGate is one command).
 
 Reads the runs' TensorBoard event files read-only (EventAccumulator), CPU only (no simulator, no torch, no GPU).
-Works on runs still in progress (curves stop at the last logged iteration) and on old B0-v0 runs: tags a run did not
-log (e.g. the per-terrain-type curriculum/safety tags before B0-v1) are skipped and listed at the end, not an error.
+Works on runs still in progress (curves stop at the last logged iteration) and on old Baseline-v0 runs: tags a run did not
+log (e.g. the per-terrain-type curriculum/safety tags before Baseline-v1) are skipped and listed at the end, not an error.
 
 Chart groups match the CUSTOM SCALARS dashboard written by scripts/tb_layout.py.
 One run: one color per line (flat / stairs / ramp each get their own line).
 Several runs: one color per run; per-type lines are told apart by line style (flat solid, stairs dashed, ramp dotted).
 
 Usage (from the repo root):
-    python scripts/plot_runs.py logs/rsl_rl/safeloco_g1_b0_v1/<run>
-    python scripts/plot_runs.py <runB0> <runB1> <runS1> --labels B0 B1 S1
+    python scripts/plot_runs.py logs/rsl_rl/safeloco_g1_baseline_v1/<run>
+    python scripts/plot_runs.py <runBaseline> <runRewardPenalty> <runHardGate> --labels Baseline RewardPenalty HardGate
     python scripts/plot_runs.py <run> --smooth 50 --out plots/b0_final       # heavier smoothing, chosen folder
     python scripts/plot_runs.py <run> --smooth 1 --no-raw                     # no smoothing / no faint raw curve
 """
@@ -296,7 +296,7 @@ def plot_group(group, runs, args, missing):
 def main():
     parser = argparse.ArgumentParser(description="Static PNG plots of SafeLoco training runs (read-only, CPU only).")
     parser.add_argument("runs", nargs="+", type=Path, help="Run folders (each holds events.out.tfevents.*).")
-    parser.add_argument("--labels", nargs="+", default=None, help="One label per run, e.g. B0 B1 S1 (default: folder name).")
+    parser.add_argument("--labels", nargs="+", default=None, help="One label per run, e.g. Baseline RewardPenalty HardGate (default: folder name).")
     parser.add_argument("--out", type=Path, default=None, help="Output folder (default: plots/<timestamp>/).")
     parser.add_argument("--smooth", type=int, default=10, help="Moving-average window in logged points (1 = off). Default 10.")
     parser.add_argument("--no-raw", action="store_true", help="Do not draw the faint unsmoothed curve behind each line.")
@@ -335,7 +335,7 @@ def main():
             f.write(f"{r.label}\t{r.path}\tlast iteration {r.last_iter}\n")
 
     if missing:
-        print("\nNote: tags not logged by some runs were skipped (normal for B0-v0 / older runs):")
+        print("\nNote: tags not logged by some runs were skipped (normal for Baseline-v0 / older runs):")
         for label, tags in missing.items():
             print(f"  {label}: {len(tags)} tags, e.g. " + ", ".join(sorted(tags)[:4]) + (" ..." if len(tags) > 4 else ""))
     print(f"\nWrote {len(written)} PNGs to {args.out}:")

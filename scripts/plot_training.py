@@ -5,8 +5,8 @@ iteration at which the curve reached that value ("time to reach it").
 
 Needs `pip install tensorboard matplotlib`. Usage:
     python scripts/plot_training.py --tag stairs/level_mean --reach 4 --out outputs/report/stairs_level_vs_iter.png \
-        --run B0=logs/rsl_rl/safeloco_g1_b0_v1/<run_seed0> --run B0=logs/rsl_rl/safeloco_g1_b0_v1/<run_seed1> \
-        --run S1=logs/rsl_rl/safeloco_g1_s1_v1/<run_seed0>
+        --run Baseline=logs/rsl_rl/safeloco_g1_baseline_v1/<run_seed0> --run Baseline=logs/rsl_rl/safeloco_g1_baseline_v1/<run_seed1> \
+        --run HardGate=logs/rsl_rl/safeloco_g1_hardgate_v1/<run_seed0>
 Tags (under Curriculum/terrain_levels/): mean, stairs/level_mean, stairs/level_max, ramp/level_mean,
 frac_blocked, frac_far, stairs/ep_joint_pos_limit_steps, ...
 """
@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-COLORS = {"B0": "#444444", "B1": "#1f77b4", "S1": "#d62728", "S2": "#2ca02c", "S3": "#9467bd"}
+COLORS = {"Baseline": "#444444", "RewardPenalty": "#1f77b4", "HardGate": "#d62728", "SoftScore": "#2ca02c", "Adaptive": "#9467bd"}
 
 
 def read(run_dir: Path, tag: str):

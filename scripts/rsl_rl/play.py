@@ -37,7 +37,7 @@ parser.add_argument(
     type=str,
     default=None,
     choices=["flat", "stairs", "ramp"],
-    help="Pin all robots to this terrain type (uses the pinned play config: constant forward command, curriculum off, no pushes). SafeLoco-G1-B0-v1 only.",
+    help="Pin all robots to this terrain type (uses the pinned play config: constant forward command, curriculum off, no pushes). SafeLoco-G1-Baseline-v1 only.",
 )
 parser.add_argument("--terrain_row", type=int, default=0, help="Terrain row (difficulty level 0-9) for --terrain_type.")
 parser.add_argument(

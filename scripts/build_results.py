@@ -60,7 +60,7 @@ TRAIN_PLOTS = [
      [("stairs_fell", "-"), ("ramp_fell", "--")]),
     ("train_episode_length", "Mean episode length", "steps (max 1000)", [("episode_length", "-")]),
     ("train_tracking_reward", "Velocity-tracking reward (track_lin_vel_xy)", "reward per episode", [("track_lin_vel", "-")]),
-    ("train_gate_blocked", "Safety gate: fraction of resets far enough for B0 (dashed) / refused by the gate (solid)",
+    ("train_gate_blocked", "Safety gate: fraction of resets far enough for Baseline (dashed) / refused by the gate (solid)",
      "fraction of resetting envs", [("frac_blocked", "-"), ("frac_far", "--")]),
 ]
 SMOOTH = 101  # iterations, centred rolling mean for plots (CSV keeps raw values)

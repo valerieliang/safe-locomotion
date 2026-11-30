@@ -1,7 +1,7 @@
 """Compare the saved configs (params/env.yaml + params/agent.yaml) of two training runs.
 
 Use it to prove two runs were trained under identical settings, e.g. the ported
-SafeLoco-G1-B0-v0 task vs. the original unitree_rl_lab B0 run, or two variants that
+SafeLoco-G1-Baseline-v0 task vs. the original unitree_rl_lab Baseline run, or two variants that
 should differ only in the curriculum.
 
 Module paths are normalized (unitree_rl_lab.tasks.locomotion.mdp -> safe_locomotion.tasks.mdp)
