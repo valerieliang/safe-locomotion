@@ -103,12 +103,12 @@ test per task and `compare_env_yaml.py` against a B0-v1 run; expected difference
 |---|---|
 | `B1` | reward weights `dof_pos_limits` -5 -> -50, `undesired_contacts` -1 -> -10 (x10, `RewardsB1Cfg`) |
 | `S1` | `terrain_levels` = `terrain_levels_safety_gated(mode="S1")`: promote iff walked > half a tile AND not fell AND joint-limit step fraction <= 5 % AND contact step fraction <= 0.5 % |
-| `S2` | soft score `0.5*dist + 0.5*safety >= 0.85` (dist = distance / half tile clipped to 1; safety = 0 if fell else 1 - clip(0.5*jl/5% + 0.5*con/0.5%)) |
+| `S2` | soft score `0.5*dist + 0.5*safety >= 0.75` (dist = distance / half tile clipped to 1; safety = 0 if fell else 1 - clip(0.5*jl/5% + 0.5*con/0.5%)) |
 | `S3` | S1 with thresholds shrinking linearly with level, to 40 % of the base value at the top row (`tighten=0.6`) |
 
 Demotion is identical to B0 in all of them. Extra curriculum logs: `Curriculum/terrain_levels/frac_far` (B0 would promote) and
 `frac_blocked` (far enough but refused by the safety rule), the stall diagnostic from the plan's risk table.
-**All thresholds (5 %, 0.85, 0.6, B1 weights) are first guesses**: set them from the B0-v1 `ep_joint_*_steps` / `ep_contact_steps` logs
+**All thresholds (5 % / 0.5 %, 0.75, 0.6, B1 weights) are first guesses**: set them from the B0-v1 `ep_joint_*_steps` / `ep_contact_steps` logs
 (e.g. so S1 would block roughly a third to a half of B0's promotions) and record the justification here.
 Safety fractions use steps / episode_steps from `SafetyCounters`, matching `terrain_spec.md` section 7 definitions.
 
