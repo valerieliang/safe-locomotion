@@ -117,7 +117,7 @@ Values near the end of training (iterations ~14,600-15,000, read from the logs):
   are 10.2-12.0 cm and 14.6-17.4 deg).
 - Contact and joint-limit counts jumped when robots started climbing (~4.5k). On stairs the joint-limit
   count peaked around 6k and has since come down, while the level kept rising.
-- `row_sweep.py` results: **TBD**.
+- `row_sweep.py` results: see [../results/README.md](../results/README.md).
 
 ## Takeaway so far
 
@@ -132,8 +132,6 @@ Values near the end of training (iterations ~14,600-15,000, read from the logs):
 
 | Run | Status |
 |---|---|
-| B0-v1 seeds 1, 2 | TBD |
-| B1 seeds 0-2 | TBD (needs penalty multipliers) |
-| S1 seeds 0-2 | TBD (needs gate thresholds) |
-| S2 seeds 0-2 | TBD |
-| Held-out eval of all final checkpoints | TBD |
+| B1, S1, S2, S3 seed 0 | Done (Nov 28-30); runs, wall times and results in [../results/README.md](../results/README.md) |
+| Any variant, seeds 1, 2 | Not run (single seed is a stated limitation) |
+| Held-out eval of all final checkpoints | Not run; `row_sweep.py` on training terrain was used as a proxy |

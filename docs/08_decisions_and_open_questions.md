@@ -14,7 +14,12 @@
 | **Eval seed 1234567 reserved** | The held-out terrain must never be seen in training |
 | **Keep Unitree's reward set** (not stripped to Rudin's 9 terms) | Unitree tuned it for the G1; Rudin's nine terms were tuned for a quadruped. Cost: B0 is already fairly safe ([03](03_rewards.md)) |
 
-## Open questions
+## Resolved since the first draft
+
+B1 = x10 on `dof_pos_limits` and `undesired_contacts`; S1 thresholds = 5 % joint-limit steps, 0.5 % contact steps, no fall;
+joint velocity limits not gated. Details in [../results/README.md](../results/README.md). Seeds: only seed 0 was run.
+
+## Open questions (the first two rows below are answered above)
 
 | Question | Notes | Owner |
 |---|---|---|

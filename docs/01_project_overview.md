@@ -27,17 +27,17 @@ the terrain curriculum and the speed curriculum; only the promotion rule (or B1'
 | Variant | Promotion rule | Reward | Why it exists | Code status |
 |---|---|---|---|---|
 | **B0** | Distance only: walked > 4 m (Rudin's rule) | Unitree set + our fixes | Baseline | `SafeLoco-G1-B0-v1` |
-| **B1** | Same as B0 | B0 with bigger safety penalties | Separates "safer reward" from "safer curriculum" | TBD |
-| **S1** | Distance > 4 m **and** every safety threshold met (hard gate) | Same as B0 | Main idea | TBD |
-| **S2** | Weighted score of distance and safety | Same as B0 | Soft version of S1 | TBD |
-| **S3** (optional) | Safety thresholds tighten as the level rises | Same as B0 | Level-dependent gate | TBD |
+| **B1** | Same as B0 | B0 with `dof_pos_limits` and `undesired_contacts` x10 | Separates "safer reward" from "safer curriculum" | Run (seed 0) |
+| **S1** | Distance > 4 m **and** every safety threshold met (hard gate) | Same as B0 | Main idea | Run (seed 0) |
+| **S2** | Weighted score of distance and safety | Same as B0 | Soft version of S1 | Run (seed 0) |
+| **S3** (optional) | Safety thresholds tighten as the level rises | Same as B0 | Level-dependent gate | Run (seed 0) |
 
-Only B0 is registered in `source/safe_locomotion/safe_locomotion/tasks/__init__.py` today. The
-B1 multipliers and the S1 thresholds are open questions ([08](08_decisions_and_open_questions.md)).
+All five variants are implemented and trained (seed 0 only). Thresholds, multipliers and results are in
+[../results/README.md](../results/README.md), which is the authoritative record.
 
 ## Plan
 
-- **Seeds:** 0, 1, 2 for each of B0, B1, S1, S2, so 12 runs in total. Seed `1234567` is reserved for the
+- **Seeds:** originally planned 0, 1, 2 for B0, B1, S1, S2 (12 runs). **Actual: seed 0 only, for B0, B1, S1, S2, S3.** Seed `1234567` is reserved for the
   eval terrain and is never used for training.
 - **Length:** 15,000 iterations per run (`max_iterations = 15000` in `rsl_rl_ppo_cfg.py`, v1), about
   12.5 h on one GPU.
