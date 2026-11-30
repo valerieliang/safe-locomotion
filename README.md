@@ -4,9 +4,6 @@ Safety-gated terrain curriculum for legged locomotion: robots are promoted to ha
 when they walk **far and safely**. Base paper: Rudin et al., *Learning to Walk in Minutes Using
 Massively Parallel Deep RL* (CoRL 2021). Robot: Unitree G1 (29-dof) in Isaac Lab.
 
-**Status (2026-11-30): all five variants (B0, B1, S1, S2, S3) are trained, one seed each, 15,000 iterations (~1.47 B samples) per run.**
-Course talking points: [HEURISTIC_TRACK.md](HEURISTIC_TRACK.md).
-
 ## Headline results
 
 Question: Rudin et al. promote a robot to harder terrain when it walks far enough. Does *also* requiring it to walk
@@ -18,13 +15,14 @@ make it safer, and the strictest gate (S3) made it worse. One seed per variant, 
 
 Final checkpoint, `row_sweep.py` (50 robots per terrain type and row, one 20 s episode at 0.5 m/s, rows 0-9 averaged):
 
-| Variant | Stairs: distance (m) | joint-limit steps / m | contact steps / m | fall rate | Ramp: distance (m) | joint-limit steps / m | fall rate |
-|---|---|---|---|---|---|---|---|
-| B0 (baseline) | 7.44 | 2.51 | 0.195 | 0.0 % | 7.51 | 4.82 | 0.6 % |
-| B1 (x10 reward penalties) | 5.38 | **0.49** | **0.019** | 0.8 % | 6.22 | **0.77** | 0.4 % |
-| S1 (hard gate) | 7.49 | 6.88 | 0.279 | 0.8 % | 7.67 | 8.79 | 1.8 % |
-| S2 (soft score) | 7.19 | 6.73 | 0.309 | 3.6 % | 7.66 | 7.03 | 4.2 % |
-| S3 (gate tightens with level) | 7.07 | 12.13 | 0.321 | 9.6 % | 7.57 | 12.40 | 5.2 % |
+
+| Variant                       | Stairs: distance (m) | joint-limit steps / m | contact steps / m | fall rate | Ramp: distance (m) | joint-limit steps / m | fall rate |
+| ------------------------------- | ---------------------- | ----------------------- | ------------------- | ----------- | -------------------- | ----------------------- | ----------- |
+| B0 (baseline)                 | 7.44                 | 2.51                  | 0.195             | 0.0 %     | 7.51               | 4.82                  | 0.6 %     |
+| B1 (x10 reward penalties)     | 5.38                 | **0.49**              | **0.019**         | 0.8 %     | 6.22               | **0.77**              | 0.4 %     |
+| S1 (hard gate)                | 7.49                 | 6.88                  | 0.279             | 0.8 %     | 7.67               | 8.79                  | 1.8 %     |
+| S2 (soft score)               | 7.19                 | 6.73                  | 0.309             | 3.6 %     | 7.66               | 7.03                  | 4.2 %     |
+| S3 (gate tightens with level) | 7.07                 | 12.13                 | 0.321             | 9.6 %     | 7.57               | 12.40                 | 5.2 %     |
 
 Mean terrain level reached in training (last 100 iterations), stairs / ramp / flat:
 B0 4.78 / 4.56 / 5.45, B1 2.91 / 3.81 / 5.30, S1 3.13 / 4.42 / 5.44, S2 3.53 / 5.18 / 5.91, S3 2.45 / 4.17 / 5.47.
@@ -93,14 +91,15 @@ patches/                       the original B0 edit as a patch on unitree_rl_lab
 
 ## Tested setup
 
-| Component | Version |
-|---|---|
-| OS | Windows 10/11 (native; WSL2 cannot render Isaac Sim) |
-| GPU driver | NVIDIA **580.88**. 595.xx and newer crash the Isaac Sim 5.1 renderer on RTX 50-series |
-| Isaac Sim | 5.1.0 (pip) |
-| Isaac Lab | v2.3.0 |
-| Python / torch | 3.11 / 2.7.0+cu128 |
-| Fixes needed | `setuptools<80` + `flatdict==4.0.1 --no-build-isolation` before installing Isaac Lab; `tensordict==0.8.*`; `h5py==3.11.0` |
+
+| Component      | Version                                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| OS             | Windows 10/11 (native; WSL2 cannot render Isaac Sim)                                                                      |
+| GPU driver     | NVIDIA **580.88**. 595.xx and newer crash the Isaac Sim 5.1 renderer on RTX 50-series                                     |
+| Isaac Sim      | 5.1.0 (pip)                                                                                                               |
+| Isaac Lab      | v2.3.0                                                                                                                    |
+| Python / torch | 3.11 / 2.7.0+cu128                                                                                                        |
+| Fixes needed   | `setuptools<80` + `flatdict==4.0.1 --no-build-isolation` before installing Isaac Lab; `tensordict==0.8.*`; `h5py==3.11.0` |
 
 ## One-time setup (after Isaac Sim + Isaac Lab are installed in `D:\rl\.venv`)
 
@@ -145,6 +144,7 @@ Logs go to `logs/rsl_rl/safeloco_g1_b0_v1/`, `max_iterations = 15000`.
   `Unoise(-0.1, 0.1)` on the policy copy only. History is per term (5 for proprioception, 1 for the scan), so the actor
   input is 96*5 + 187 = 667 and the critic 99*5 + 187 = 682.
 - **Logging only (cannot change learning)**:
+
   - `Curriculum/terrain_levels/<key>`: overall mean level; per type (flat / stairs / ramp) mean and max level, and the
     fraction promoted / demoted among the envs being reset; per-type means of the episode safety counters.
     `terrain_levels_vel_logged` has the same promotion/demotion code as Isaac Lab's `terrain_levels_vel`.
@@ -157,7 +157,6 @@ Logs go to `logs/rsl_rl/safeloco_g1_b0_v1/`, `max_iterations = 15000`.
     `compare_env_yaml.py` shows only the logging differences (`terrain_levels.func`, `rewards.safety_counters`).
     Why: the counters add 0.0 to the reward and only read simulator state (no writes, no random numbers); the curriculum
     function's extra lines run after `update_env_origins` and only read; saving writes a file; restoring runs only on `--resume`.
-
 - **Videos at a chosen terrain**: `python scripts\rsl_rl\play.py --task SafeLoco-G1-B0-v1 --checkpoint <model.pt> --headless --video --video_length 500 --num_envs 8 --terrain_type stairs --terrain_row 8`
   pins all robots to that type/row (constant forward command 0.5 m/s, curriculum off, no pushes, camera follows robot 0).
 - **Row sweep** (quick capability check, not the official eval): `python scripts\row_sweep.py --headless --checkpoint <model.pt>`
@@ -168,12 +167,13 @@ Logs go to `logs/rsl_rl/safeloco_g1_b0_v1/`, `max_iterations = 15000`.
 All are B0-v1 plus one change; all five have been trained (seed 0). Values below are the ones **used for the reported results**
 (checked with `compare_env_yaml.py` against B0; they match `velocity_env_cfg.py` on `main`).
 
-| Task | Only difference from B0-v1 |
-|---|---|
-| `B1` | reward weights `dof_pos_limits` -5 -> **-50**, `undesired_contacts` -1 -> **-10** (`RewardsB1Cfg`, x10) |
+
+| Task | Only difference from B0-v1                                                                                                                                                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `B1` | reward weights `dof_pos_limits` -5 -> **-50**, `undesired_contacts` -1 -> **-10** (`RewardsB1Cfg`, x10)                                                                                    |
 | `S1` | `terrain_levels` = `terrain_levels_safety_gated(mode="S1")`: promote iff walked > half a tile AND not fell AND joint-limit step fraction <= **5 %** AND contact step fraction <= **0.5 %** |
-| `S2` | soft score `0.5*dist + 0.5*safety >= 0.75` (dist = distance / half tile clipped to 1; safety = 0 if fell else 1 - clip(0.5*jl/5% + 0.5*con/0.5%)) |
-| `S3` | S1 with thresholds shrinking linearly with level, to 40 % of the base value at the top row (`tighten=0.6`): 5 % / 0.5 % at row 0 to 2 % / 0.2 % at row 9 |
+| `S2` | soft score `0.5*dist + 0.5*safety >= 0.75` (dist = distance / half tile clipped to 1; safety = 0 if fell else 1 - clip(0.5*jl/5% + 0.5*con/0.5%))                                          |
+| `S3` | S1 with thresholds shrinking linearly with level, to 40 % of the base value at the top row (`tighten=0.6`): 5 % / 0.5 % at row 0 to 2 % / 0.2 % at row 9                                   |
 
 Demotion is identical to B0 in all of them. Extra curriculum logs: `Curriculum/terrain_levels/frac_far` (B0 would promote) and
 `frac_blocked` (far enough but refused by the safety rule), the stall diagnostic from the plan's risk table.
