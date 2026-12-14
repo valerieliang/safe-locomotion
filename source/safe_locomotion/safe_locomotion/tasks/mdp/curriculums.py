@@ -183,8 +183,8 @@ def terrain_levels_safety_gated(
     reset, so they hold full-episode values). Step counts are turned into fractions of the episode's steps, so a
     robot that fell early is not judged on a shorter window than one that ran all 20 s:
 
-        jl  = joint_limit_steps / episode_steps    (joint position or velocity limit exceeded; docs/11_terrain_spec.md s7)
-        con = contact_steps     / episode_steps    (non-ankle contact above 1 N; docs/11_terrain_spec.md s7)
+        jl  = joint_limit_steps / episode_steps    (joint position or velocity limit exceeded; docs/reference/terrain_spec.md s7)
+        con = contact_steps     / episode_steps    (non-ankle contact above 1 N; docs/reference/terrain_spec.md s7)
         far = distance > terrain_size / 2          (Baseline's promotion test)
 
     Modes:
