@@ -188,9 +188,3 @@ Outputs: `results/data/tables/` and `results/figures/`. Training curves are read
 `events.out.tfevents.*` file and `params/`), copy its sweep to `results/data/sweeps/<Variant>_s<seed>.csv`, add a line to
 `results/data/runs.txt`, rerun the command above, then update sections 4-6. With 2+ seeds per variant the tables and plots get 95 %
 confidence intervals automatically.
-
-## 8. Use of AI tools
-
-The figures and tables are generated with `scripts/analysis/build_results.py`, which was written with an AI coding
-assistant (Claude Code), as was a first draft of this document (setup, run list, tables and factual observations). The
-sweep plots reuse the team's `scripts/analysis/aggregate_sweeps.py`. Per the course policy, acknowledge this in the report.
